@@ -986,7 +986,17 @@
           ev.fired = true;
           changed = true;
           if ("Notification" in window && Notification.permission === "granted") {
-            new Notification("🏷️ " + ev.title, { body: `${ev.dateKey} ${ev.note || ""}` });
+            const dotMap = {
+              "#2563EB": "🔵", "#1E3A8A": "🔵", "#0891B2": "🔵",
+              "#10B981": "🟢", "#65A30D": "🟢",
+              "#D97706": "🟠", "#EA580C": "🟠",
+              "#EF4444": "🔴",
+              "#EC4899": "🟣", "#9333EA": "🟣", "#4F46E5": "🟣",
+              "#4B5563": "🔘", "#374151": "🔘"
+            };
+            const dot = dotMap[(ev.color || "").toUpperCase()] || "🔵";
+            const noteText = (ev.note || "").trim();
+            new Notification(`${dot} ${ev.title}`, noteText ? { body: noteText } : undefined);
           }
         }
       });

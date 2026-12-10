@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart' show Color;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
@@ -73,20 +74,21 @@ class NotificationService {
     if (target.isBefore(DateTime.now())) return;
 
     final scheduledDate = tz.TZDateTime.from(target, tz.local);
-    const details = NotificationDetails(
+    final details = NotificationDetails(
       android: AndroidNotificationDetails(
         _tagChannelId,
         '標籤排班提醒',
         channelDescription: '月曆標籤與排班本地提醒通知',
         importance: Importance.max,
         priority: Priority.high,
+        color: Color(entry.colorValue),
       ),
     );
 
-    final title = '🏷️ ${entry.title}';
-    final body = entry.note.trim().isNotEmpty
-        ? '${entry.dateKey} · ${entry.note.trim()}'
-        : '日期：${entry.dateKey}';
+    final colorDot = _colorCircleFor(entry.colorValue);
+    final title = '$colorDot ${entry.title}';
+    final trimmedNote = entry.note.trim();
+    final String? body = trimmedNote.isNotEmpty ? trimmedNote : null;
 
     try {
       await _plugin.zonedSchedule(
@@ -313,6 +315,46 @@ class NotificationService {
       body: parts.join(' | '),
       notificationDetails: details,
     );
+  }
+
+  String _colorCircleFor(int colorValue) {
+    switch (colorValue) {
+      case 0xFF2563EB:
+      case 0xFF1E3A8A:
+      case 0xFF0891B2:
+        return '🔵';
+      case 0xFF10B981:
+      case 0xFF65A30D:
+        return '🟢';
+      case 0xFFD97706:
+      case 0xFFEA580C:
+        return '🟠';
+      case 0xFFEF4444:
+      case 0xFF7F1D1D:
+        return '🔴';
+      case 0xFFEC4899:
+      case 0xFF9333EA:
+      case 0xFF4F46E5:
+      case 0xFF4C1D95:
+      case 0xFF831843:
+        return '🟣';
+      case 0xFF4B5563:
+      case 0xFF374151:
+        return '🔘';
+      default:
+        // Fallback by dominant RGB channel for any custom color
+        final r = (colorValue >> 16) & 0xFF;
+        final g = (colorValue >> 8) & 0xFF;
+        final b = colorValue & 0xFF;
+        if ((r - g).abs() < 25 && (g - b).abs() < 25) return '🔘';
+        if (r >= g && r >= b) {
+          if (g > 110) return '🟠';
+          if (b > 120) return '🟣';
+          return '🔴';
+        }
+        if (g >= r && g >= b) return '🟢';
+        return '🔵';
+    }
   }
 
   String _formatLeaderBody(StockQuote leader, LookbackPeriod period) {
