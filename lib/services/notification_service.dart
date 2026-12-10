@@ -25,7 +25,7 @@ class NotificationService {
 
     const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
     const initSettings = InitializationSettings(android: androidSettings);
-    await _plugin.initialize(initSettings);
+    await _plugin.initialize(settings: initSettings);
 
     final androidImpl = _plugin.resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin>();
@@ -39,16 +39,15 @@ class NotificationService {
 
   void _configureLocalTimeZone() {
     final now = DateTime.now();
-    final offsetMs = now.timeZoneOffset.inMilliseconds;
+    final offset = now.timeZoneOffset;
 
-    // Prefer well-known location matching the device offset (e.g. Asia/Taipei for UTC+8)
-    if (offsetMs == const Duration(hours: 8).inMilliseconds) {
+    if (offset == const Duration(hours: 8)) {
       tz.setLocalLocation(tz.getLocation('Asia/Taipei'));
       return;
     }
 
     for (final entry in tz.timeZoneDatabase.locations.entries) {
-      if (entry.value.currentTimeZone.offset == offsetMs) {
+      if (entry.value.currentTimeZone.offset == offset) {
         tz.setLocalLocation(entry.value);
         return;
       }
@@ -58,7 +57,7 @@ class NotificationService {
 
   Future<void> scheduleEventReminder(CalendarEventItem item) async {
     await init();
-    await _plugin.cancel(item.notificationId);
+    await _plugin.cancel(id: item.notificationId);
 
     if (!item.reminderEnabled || item.reminderAt == null) return;
     final target = item.reminderAt!;
@@ -75,38 +74,35 @@ class NotificationService {
       ),
     );
 
+    final title = '📅 ${item.title}';
     final body = item.note.trim().isNotEmpty
         ? '${item.dateKey} · ${item.note.trim()}'
         : '行程日期：${item.dateKey}';
 
     try {
       await _plugin.zonedSchedule(
-        item.notificationId,
-        '📅 ${item.title}',
-        body,
-        scheduledDate,
-        details,
+        id: item.notificationId,
+        title: title,
+        body: body,
+        scheduledDate: scheduledDate,
+        notificationDetails: details,
         androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-        uiLocalNotificationDateInterpretation:
-            UILocalNotificationDateInterpretation.absoluteTime,
       );
     } catch (_) {
       await _plugin.zonedSchedule(
-        item.notificationId,
-        '📅 ${item.title}',
-        body,
-        scheduledDate,
-        details,
+        id: item.notificationId,
+        title: title,
+        body: body,
+        scheduledDate: scheduledDate,
+        notificationDetails: details,
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-        uiLocalNotificationDateInterpretation:
-            UILocalNotificationDateInterpretation.absoluteTime,
       );
     }
   }
 
   Future<void> cancelNotification(int id) async {
     await init();
-    await _plugin.cancel(id);
+    await _plugin.cancel(id: id);
   }
 
   Future<void> scheduleDailyTopGainerAlert(
@@ -114,7 +110,7 @@ class NotificationService {
     Sp500Snapshot? snapshot,
   ) async {
     await init();
-    await _plugin.cancel(dailyStockAlertId);
+    await _plugin.cancel(id: dailyStockAlertId);
 
     if (!config.enabled) return;
 
@@ -149,26 +145,22 @@ class NotificationService {
 
     try {
       await _plugin.zonedSchedule(
-        dailyStockAlertId,
-        title,
-        body,
-        scheduled,
-        details,
+        id: dailyStockAlertId,
+        title: title,
+        body: body,
+        scheduledDate: scheduled,
+        notificationDetails: details,
         androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-        uiLocalNotificationDateInterpretation:
-            UILocalNotificationDateInterpretation.absoluteTime,
         matchDateTimeComponents: DateTimeComponents.time,
       );
     } catch (_) {
       await _plugin.zonedSchedule(
-        dailyStockAlertId,
-        title,
-        body,
-        scheduled,
-        details,
+        id: dailyStockAlertId,
+        title: title,
+        body: body,
+        scheduledDate: scheduled,
+        notificationDetails: details,
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-        uiLocalNotificationDateInterpretation:
-            UILocalNotificationDateInterpretation.absoluteTime,
         matchDateTimeComponents: DateTimeComponents.time,
       );
     }
@@ -195,7 +187,12 @@ class NotificationService {
       ),
     );
 
-    await _plugin.show(dailyStockAlertId + 1, title, body, details);
+    await _plugin.show(
+      id: dailyStockAlertId + 1,
+      title: title,
+      body: body,
+      notificationDetails: details,
+    );
   }
 
   String _formatLeaderBody(StockQuote leader, LookbackPeriod period) {

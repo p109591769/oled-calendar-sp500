@@ -570,9 +570,11 @@ class _CalendarTabState extends State<CalendarTab> {
                   );
                   await file.writeAsString(jsonStr);
                   if (ctx.mounted) Navigator.pop(ctx);
-                  await Share.shareXFiles(
-                    [XFile(file.path)],
-                    text: 'OLED 行事曆 & S&P 500 備份檔',
+                  await SharePlus.instance.share(
+                    ShareParams(
+                      files: [XFile(file.path)],
+                      text: 'OLED 行事曆 & S&P 500 備份檔',
+                    ),
                   );
                 },
               ),
@@ -595,13 +597,12 @@ class _CalendarTabState extends State<CalendarTab> {
                 leading: const Icon(Icons.file_open, color: Color(0xFFFBBF24)),
                 title: const Text('從 JSON 檔案匯入還原'),
                 onTap: () async {
-                  final res = await FilePicker.platform.pickFiles(
+                  final files = await FilePicker.pickFiles(
                     type: FileType.custom,
                     allowedExtensions: ['json', 'txt'],
                   );
-                  if (res == null || res.files.single.path == null) return;
-                  final content =
-                      await File(res.files.single.path!).readAsString();
+                  if (files.isEmpty || files.first.path == null) return;
+                  final content = await File(files.first.path!).readAsString();
                   try {
                     await StorageService.instance.importFullBackupJson(content);
                     await _loadAll();
