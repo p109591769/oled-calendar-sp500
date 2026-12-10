@@ -4,6 +4,7 @@ import '../models/stock_models.dart';
 import '../services/notification_service.dart';
 import '../services/sp500_service.dart';
 import '../services/storage_service.dart';
+import '../widgets/wheel_time_picker.dart';
 
 enum _MaFilter { all, pinnedOnly, aboveMa520, belowMa520, changesOnly }
 
@@ -497,12 +498,10 @@ class _Sp500TabState extends State<Sp500Tab> {
                               ),
                             ),
                             onPressed: () async {
-                              final picked = await showTimePicker(
-                                context: ctx,
-                                initialTime: TimeOfDay(
-                                  hour: draft.hour,
-                                  minute: draft.minute,
-                                ),
+                              final picked = await showWheelTimePicker(
+                                ctx,
+                                initialHour: draft.hour,
+                                initialMinute: draft.minute,
                               );
                               if (picked == null) return;
                               setSheetState(() {

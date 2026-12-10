@@ -468,10 +468,16 @@
         <textarea id="ev-note" class="input">${escapeHtml(existing?.note || "")}</textarea>
         <label class="row"><input type="checkbox" id="ev-rem-on" ${existing?.reminderEnabled ? "checked" : ""} /> 開啟本地通知提醒</label>
         <div class="row">
-          <button type="button" onclick="setRemPreset('${key}', 0, '07:30')">當天 07:30</button>
-          <button type="button" onclick="setRemPreset('${key}', -1, '21:00')">前一天 21:00</button>
+          <button type="button" onclick="setRemPreset(0, '07:30')">當天 07:30</button>
+          <button type="button" onclick="setRemPreset(-1, '21:00')">前一天 21:00</button>
         </div>
-        <input id="ev-rem-at" type="datetime-local" class="input" value="${defaultRem}" />
+        <div class="row">
+          <select id="ev-rem-offset" class="input" style="width:105px">
+            <option value="0" ${existing?.reminderAt && existing.reminderAt.slice(0,10) < key ? "" : "selected"}>當天</option>
+            <option value="-1" ${existing?.reminderAt && existing.reminderAt.slice(0,10) < key ? "selected" : ""}>前一天</option>
+          </select>
+          <input id="ev-rem-time" type="time" class="input" style="flex:1" value="${defaultRem.slice(11,16) || "07:30"}" />
+        </div>
         <button class="primary" onclick="saveTagEntry('${key}', '${existing?.id || ""}')">儲存標籤</button>
       `;
       openModal();
@@ -491,37 +497,59 @@
       selectEditorColor(color);
       document.getElementById("ev-tag-id").value = tagId;
     }
-    function setRemPreset(key, dayOffset, hhmm) {
-      const base = new Date(key + "T00:00:00");
-      base.setDate(base.getDate() + dayOffset);
-      document.getElementById("ev-rem-at").value = `${dateKey(base)}T${hhmm}`;
+    function setRemPreset(dayOffset, hhmm) {
+      document.getElementById("ev-rem-offset").value = String(dayOffset);
+      document.getElementById("ev-rem-time").value = hhmm;
     }
     async function saveTagEntry(key, editId) {
+      const existing = editId ? state.entries.find((e) => e.id === editId) : null;
+      const origTitle = existing ? existing.title : null;
+      const origTagId = existing ? existing.tagId : null;
       const title = document.getElementById("ev-title").value.trim();
       if (!title) return alert("請輸入或選擇標籤標題");
       const note = document.getElementById("ev-note").value.trim();
-      const color = document.getElementById("ev-color").value || "#1E3A8A";
+      const color = document.getElementById("ev-color").value || "#2563EB";
       const tagId = document.getElementById("ev-tag-id").value || null;
       const remOn = document.getElementById("ev-rem-on").checked;
-      const remAt = document.getElementById("ev-rem-at").value;
+      const remOffset = parseInt(document.getElementById("ev-rem-offset").value || "0", 10);
+      const remTime = document.getElementById("ev-rem-time").value || "07:30";
       if (remOn && "Notification" in window && Notification.permission === "default") {
         await Notification.requestPermission();
       }
+      const computeRemAt = (dKey) => {
+        if (!remOn) return null;
+        const d = new Date(dKey + "T00:00:00");
+        d.setDate(d.getDate() + remOffset);
+        return `${dateKey(d)}T${remTime}`;
+      };
+
       let finalTagId = tagId;
-      const preset = state.tags.find((t) => t.name === title || t.id === tagId);
-      if (!preset) {
+      const pIdx = state.tags.findIndex((t) => (origTagId && t.id === origTagId) || (origTitle && t.name === origTitle) || t.name === title);
+      if (pIdx >= 0) {
+        state.tags[pIdx] = { ...state.tags[pIdx], name: title, color };
+        finalTagId = state.tags[pIdx].id;
+      } else {
         const newTag = { id: "tag_" + Date.now(), name: title, color };
         state.tags.push(newTag);
-        saveJson(STORE_KEYS.tags, state.tags);
         finalTagId = newTag.id;
       }
+      saveJson(STORE_KEYS.tags, state.tags);
+
       const item = {
         id: editId || "ev_" + Date.now(),
         dateKey: key, title, note, tagId: finalTagId, color,
-        reminderEnabled: remOn, reminderAt: remOn ? remAt : null, fired: false
+        reminderEnabled: remOn, reminderAt: computeRemAt(key), fired: false
       };
       const idx = state.entries.findIndex((e) => e.id === item.id);
       if (idx >= 0) state.entries[idx] = item; else state.entries.push(item);
+
+      // Sync color, note, reminder, and title to all other dates with same tag
+      state.entries = state.entries.map((e) => {
+        if (e.id === item.id) return e;
+        const same = (origTagId && e.tagId === origTagId) || (origTitle && e.title === origTitle) || e.tagId === finalTagId || e.title === title;
+        if (!same) return e;
+        return { ...e, title, tagId: finalTagId, color, note, reminderEnabled: remOn, reminderAt: computeRemAt(e.dateKey), fired: false };
+      });
       saveJson(STORE_KEYS.entries, state.entries);
       closeModal();
       renderCalendar();

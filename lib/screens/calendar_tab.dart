@@ -11,6 +11,7 @@ import 'package:share_plus/share_plus.dart';
 import '../models/calendar_models.dart';
 import '../services/notification_service.dart';
 import '../services/storage_service.dart';
+import '../widgets/wheel_time_picker.dart';
 
 class CalendarTab extends StatefulWidget {
   final int reloadToken;
@@ -139,19 +140,36 @@ class _CalendarTabState extends State<CalendarTab> {
   Future<void> _quickAddPresetTag(QuickTag tag) async {
     final key = _dateKey(_selectedDate);
     final nid = await StorageService.instance.allocateNotificationId();
+
+    // Inherit note & reminder settings if another date already uses this tag
+    final template = _entries
+        .where((e) => e.tagId == tag.id || e.title == tag.name)
+        .lastOrNull;
+    DateTime? inheritedReminder;
+    if (template != null &&
+        template.reminderEnabled &&
+        template.reminderAt != null) {
+      final tplBase = DateTime.parse(template.dateKey);
+      final dayDiff = _selectedDate.difference(tplBase);
+      inheritedReminder = template.reminderAt!.add(dayDiff);
+    }
+
     final entry = DayTagEntry(
       id: '${DateTime.now().microsecondsSinceEpoch}_${tag.id}',
       dateKey: key,
       title: tag.name,
-      note: '',
+      note: template?.note ?? '',
       tagId: tag.id,
       colorValue: tag.colorValue,
-      reminderEnabled: false,
-      reminderAt: null,
+      reminderEnabled: template?.reminderEnabled ?? false,
+      reminderAt: inheritedReminder,
       notificationId: nid,
     );
     setState(() => _entries.add(entry));
     await StorageService.instance.saveTagEntries(_entries);
+    if (entry.reminderEnabled) {
+      await NotificationService.instance.scheduleTagReminder(entry);
+    }
   }
 
   // ==================== 標籤操作選單 ====================
@@ -492,29 +510,38 @@ class _CalendarTabState extends State<CalendarTab> {
                               },
                             ),
                             ActionChip(
-                              avatar: const Icon(Icons.edit_calendar, size: 16),
-                              label: const Text('自訂日期時間'),
+                              avatar: const Icon(Icons.access_time, size: 16),
+                              label: const Text('自訂時間'),
                               onPressed: () async {
-                                final pickedDate = await showDatePicker(
-                                  context: ctx,
-                                  initialDate: reminderAt,
-                                  firstDate: DateTime(2020),
-                                  lastDate: DateTime(2035),
+                                final base = DateTime.parse(key);
+                                final baseDay =
+                                    DateTime(base.year, base.month, base.day);
+                                final remDay = DateTime(
+                                  reminderAt.year,
+                                  reminderAt.month,
+                                  reminderAt.day,
                                 );
-                                if (pickedDate == null || !ctx.mounted) return;
-                                final pickedTime = await showTimePicker(
-                                  context: ctx,
-                                  initialTime:
-                                      TimeOfDay.fromDateTime(reminderAt),
+                                final initOffset =
+                                    remDay.isBefore(baseDay) ? -1 : 0;
+
+                                final picked = await showWheelTimePicker(
+                                  ctx,
+                                  initialHour: reminderAt.hour,
+                                  initialMinute: reminderAt.minute,
+                                  initialDayOffset: initOffset,
+                                  showDayOffsetToggle: true,
                                 );
-                                if (pickedTime == null) return;
+                                if (picked == null) return;
+                                final targetDay = baseDay.add(
+                                  Duration(days: picked.dayOffset),
+                                );
                                 setModalState(() {
                                   reminderAt = DateTime(
-                                    pickedDate.year,
-                                    pickedDate.month,
-                                    pickedDate.day,
-                                    pickedTime.hour,
-                                    pickedTime.minute,
+                                    targetDay.year,
+                                    targetDay.month,
+                                    targetDay.day,
+                                    picked.hour,
+                                    picked.minute,
                                   );
                                 });
                               },
@@ -569,22 +596,43 @@ class _CalendarTabState extends State<CalendarTab> {
 
     if (result == null) return;
 
-    // Ensure custom-titled tags also appear in the bottom quick-tag bar on empty days
+    // Ensure preset tag exists and stays synced in name & color
     var savedEntry = result;
-    final existingPreset = _tags
-        .where((t) => t.name == result.title || t.id == result.tagId)
-        .firstOrNull;
-    if (existingPreset == null) {
+    final originalTitle = existing?.title ?? result.title;
+    final originalTagId = existing?.tagId ?? result.tagId;
+
+    final presetIdx = _tags.indexWhere(
+      (t) =>
+          (originalTagId != null && t.id == originalTagId) ||
+          t.name == originalTitle ||
+          t.name == result.title,
+    );
+    if (presetIdx >= 0) {
+      final updatedPreset = _tags[presetIdx].copyWith(
+        name: result.title,
+        colorValue: result.colorValue,
+      );
+      _tags[presetIdx] = updatedPreset;
+      savedEntry = result.copyWith(tagId: updatedPreset.id);
+    } else {
       final newPreset = QuickTag(
         id: 'tag_${DateTime.now().microsecondsSinceEpoch}',
         name: result.title,
         colorValue: result.colorValue,
       );
       _tags.add(newPreset);
-      await StorageService.instance.saveTags(_tags);
       savedEntry = result.copyWith(tagId: newPreset.id);
     }
+    await StorageService.instance.saveTags(_tags);
 
+    // Sync color, note, reminder (enable/disable + relative time), and title across ALL dates with this same tag
+    final srcBaseDate = DateTime.parse(savedEntry.dateKey);
+    final Duration? relReminderOffset =
+        (savedEntry.reminderEnabled && savedEntry.reminderAt != null)
+            ? savedEntry.reminderAt!.difference(srcBaseDate)
+            : null;
+
+    final List<DayTagEntry> toReschedule = [];
     setState(() {
       final idx = _entries.indexWhere((e) => e.id == savedEntry.id);
       if (idx >= 0) {
@@ -592,9 +640,40 @@ class _CalendarTabState extends State<CalendarTab> {
       } else {
         _entries.add(savedEntry);
       }
+      toReschedule.add(savedEntry);
+
+      for (int i = 0; i < _entries.length; i++) {
+        final other = _entries[i];
+        if (other.id == savedEntry.id) continue;
+        final isSameTag = (originalTagId != null &&
+                other.tagId == originalTagId) ||
+            other.title == originalTitle ||
+            (savedEntry.tagId != null && other.tagId == savedEntry.tagId);
+        if (!isSameTag) continue;
+
+        final otherBase = DateTime.parse(other.dateKey);
+        final syncedReminder =
+            (savedEntry.reminderEnabled && relReminderOffset != null)
+                ? otherBase.add(relReminderOffset)
+                : null;
+
+        final updatedOther = other.copyWith(
+          title: savedEntry.title,
+          tagId: savedEntry.tagId,
+          colorValue: savedEntry.colorValue,
+          note: savedEntry.note,
+          reminderEnabled: savedEntry.reminderEnabled,
+          reminderAt: syncedReminder,
+        );
+        _entries[i] = updatedOther;
+        toReschedule.add(updatedOther);
+      }
     });
+
     await StorageService.instance.saveTagEntries(_entries);
-    await NotificationService.instance.scheduleTagReminder(savedEntry);
+    for (final item in toReschedule) {
+      await NotificationService.instance.scheduleTagReminder(item);
+    }
   }
 
   // ==================== (b) 複製標籤（單日 / 連續多選多天）====================
