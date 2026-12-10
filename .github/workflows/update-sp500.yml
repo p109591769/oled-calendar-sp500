@@ -1,0 +1,42 @@
+name: Update S&P 500 JSON
+
+on:
+  schedule:
+    # US market closes 16:00 ET (20:00 UTC EDT / 21:00 UTC EST). Run at 21:35 UTC Tue-Sat (Mon-Fri ET close).
+    - cron: "35 21 * * 2-6"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-sp500:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r scripts/requirements.txt
+
+      - name: Fetch S&P 500 data
+        run: python scripts/fetch_sp500.py
+
+      - name: Commit and push updated sp500.json
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/sp500.json
+          if git diff --staged --quiet; then
+            echo "No changes to data/sp500.json"
+          else
+            git commit -m "chore: update sp500.json ($(date -u +'%Y-%m-%d'))"
+            git push
+          fi

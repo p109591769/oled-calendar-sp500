@@ -1,0 +1,9 @@
+{
+  "name": "OLED 行事曆 & S&P 500",
+  "short_name": "OLED月曆",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "description": "純黑 OLED 離線行事曆與 S&P 500 股價看板"
+}
