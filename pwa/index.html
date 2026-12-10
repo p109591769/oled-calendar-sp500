@@ -27,9 +27,9 @@
     body { display: flex; flex-direction: column; overflow: hidden; }
     header {
       display: flex; align-items: center; justify-content: space-between;
-      padding: 10px 14px; border-bottom: 1px solid var(--border); background: #050505;
+      padding: 8px 12px; border-bottom: 1px solid var(--border); background: #050505;
     }
-    .month-nav { display: flex; align-items: center; gap: 8px; font-size: 18px; font-weight: 700; }
+    .month-nav { display: flex; align-items: center; gap: 6px; font-size: 18px; font-weight: 700; }
     button {
       background: #1a1a1a; color: var(--text); border: 1px solid #2b2b2b;
       border-radius: 8px; padding: 6px 10px; font-size: 13px; cursor: pointer;
@@ -37,62 +37,59 @@
     button.primary { background: #1d4ed8; border-color: #2563eb; color: #fff; font-weight: 600; }
     button.danger { background: #7f1d1d; border-color: #991b1b; color: #fff; }
     button.ghost { background: transparent; border-color: transparent; color: #60a5fa; }
-    main { flex: 1; overflow-y: auto; display: flex; flex-direction: column; }
+    main { flex: 1; overflow-y: auto; display: flex; flex-direction: column; padding-bottom: 60px; }
     .hidden { display: none !important; }
 
     /* Calendar */
+    #tab-cal { overflow: hidden; }
     .weekdays {
       display: grid; grid-template-columns: repeat(7, 1fr);
-      text-align: center; font-size: 12px; font-weight: 600; padding: 6px 6px 4px; color: var(--muted);
+      text-align: center; font-size: 11px; font-weight: 600; padding: 4px 4px 2px; color: var(--muted);
     }
     .weekdays span:first-child { color: var(--red); }
     .cal-grid {
-      display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px;
-      padding: 0 6px 8px; flex: 1; min-height: 310px;
+      display: grid; grid-template-columns: repeat(7, 1fr);
+      gap: 2px; padding: 0 3px 4px; flex: 1; min-height: 0;
     }
     .day-cell {
-      background: #080808; border: 1px solid #1a1a1a; border-radius: 8px;
-      padding: 4px; display: flex; flex-direction: column; min-height: 58px; cursor: pointer;
-      overflow: hidden;
+      background: #070707; border: 1px solid #181818; border-radius: 7px;
+      padding: 2px; display: flex; flex-direction: column; cursor: pointer;
+      overflow: hidden; min-height: 0;
     }
-    .day-cell.other-month { opacity: 0.32; }
     .day-cell.today { border-color: var(--green); }
-    .day-cell.selected { border-color: #60a5fa; background: rgba(30, 58, 138, 0.35); }
-    .day-top { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 600; }
+    .day-cell.selected { border-color: #60a5fa; background: rgba(30, 58, 138, 0.42); }
+    .day-top { display: flex; justify-content: center; align-items: center; gap: 3px; font-size: 12px; font-weight: 600; margin-bottom: 2px; }
     .day-cell.sun .day-num { color: var(--red); }
-    .event-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--amber); }
-    .cell-tags { display: flex; flex-direction: column; gap: 2px; margin-top: 3px; }
+    .rem-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--amber); }
+    .cell-tags { display: flex; flex-direction: column; gap: 2px; overflow: hidden; }
     .cell-tag {
-      border-radius: 4px; font-size: 10px; font-weight: 600; color: #fff;
-      padding: 1px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center;
+      border-radius: 4px; font-size: clamp(8.5px, 2.3vw, 11px); font-weight: 600; color: #fff;
+      padding: 1.5px 2px; white-space: nowrap; text-align: center; line-height: 1.15;
     }
 
-    .quick-panel {
-      background: #090909; border-top: 1px solid var(--border); padding: 10px 12px 72px;
+    /* Compact Bottom Quick Tag Bar */
+    .quick-bar {
+      background: #0a0a0a; border-top: 1px solid #1f1f1f; padding: 7px 12px 9px;
+      flex-shrink: 0;
     }
-    .panel-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 13px; }
-    .tag-row { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; }
+    .tag-row { display: flex; gap: 8px; overflow-x: auto; padding-top: 6px; }
     .tag-chip {
-      border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 600;
-      color: #fff; white-space: nowrap; border: 1px solid rgba(255,255,255,0.18); opacity: 0.55; cursor: pointer;
+      border-radius: 999px; padding: 6px 12px; font-size: 12.5px; font-weight: 600;
+      color: #fff; white-space: nowrap; border: 1px solid rgba(255,255,255,0.18); opacity: 0.45; cursor: pointer;
     }
     .tag-chip.active { opacity: 1; border-color: #fff; }
-    .events-list { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
-    .event-item {
-      background: var(--card); border: 1px solid var(--border); border-radius: 10px;
-      padding: 8px 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px;
-    }
-    .fab {
-      position: fixed; right: 16px; bottom: 76px; width: 52px; height: 52px; border-radius: 16px;
-      background: #2563eb; color: #fff; font-size: 26px; border: none; box-shadow: 0 6px 18px rgba(0,0,0,0.6);
-      display: flex; align-items: center; justify-content: center; z-index: 20;
-    }
 
     /* Stocks */
     .stock-banner {
-      margin: 10px 12px 8px; padding: 10px 12px; border-radius: 12px;
+      margin: 8px 12px 6px; padding: 10px 12px; border-radius: 12px;
       background: #0f172a; border: 1px solid #1e293b; cursor: pointer;
     }
+    .change-banner {
+      margin: 0 12px 6px; padding: 8px 12px; border-radius: 10px;
+      background: #161326; border: 1px solid #2e264c; cursor: pointer;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px;
+    }
+    .change-banner.active { border-color: #a78bfa; }
     .search-wrap { padding: 0 12px 8px; }
     .input {
       width: 100%; background: #121212; border: 1px solid #2a2a2a; color: var(--text);
@@ -104,17 +101,20 @@
       font-size: 12px; white-space: nowrap; cursor: pointer; color: #d1d5db;
     }
     .pill.active { background: #1e3a8a; border-color: #60a5fa; color: #fff; font-weight: 600; }
-    .stock-list { padding: 0 12px 76px; display: flex; flex-direction: column; gap: 6px; }
+    .stock-list { padding: 0 12px 16px; display: flex; flex-direction: column; gap: 6px; }
     .stock-card {
       background: #0d0d0d; border: 1px solid #1f1f1f; border-radius: 12px;
       padding: 10px 12px; display: flex; align-items: center; gap: 10px;
     }
     .stock-card.pinned { background: #121726; border-color: rgba(59, 130, 246, 0.45); }
+    .stock-card.removed { background: #1a0f12; border-color: #7f1d1d; }
     .star-btn { background: none; border: none; font-size: 20px; padding: 0 2px; color: #6b7280; }
     .star-btn.pinned { color: var(--amber); }
-    .ma-badge { font-size: 10px; padding: 2px 5px; border-radius: 4px; font-weight: 600; }
-    .ma-up { background: #064e3b; color: #d1fae5; }
-    .ma-down { background: #7f1d1d; color: #fee2e2; }
+    .badge { font-size: 10px; padding: 2px 5px; border-radius: 4px; font-weight: 600; color: #fff; }
+    .ma-up { background: #064e3b; }
+    .ma-down { background: #7f1d1d; }
+    .st-add { background: #1d4ed8; }
+    .st-rem { background: #991b1b; }
     .pos { color: var(--green); }
     .neg { color: var(--red); }
 
@@ -142,13 +142,19 @@
       padding: 16px; display: flex; flex-direction: column; gap: 10px;
     }
     .row { display: flex; gap: 8px; align-items: center; }
+    .wrap { flex-wrap: wrap; }
     .between { justify-content: space-between; }
-    textarea { min-height: 76px; resize: vertical; }
+    textarea { min-height: 68px; resize: vertical; }
     label { font-size: 12px; color: var(--muted); }
+    .mini-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+    .mini-day {
+      text-align: center; padding: 7px 0; border-radius: 6px; font-size: 12px;
+      background: #1b1b1b; border: 1px solid #2b2b2b; cursor: pointer;
+    }
+    .mini-day.picked { border-color: #fff; font-weight: 700; }
   </style>
 </head>
 <body>
-  <!-- Tab 1 Header -->
   <header id="hdr-cal">
     <div class="month-nav">
       <button onclick="changeMonth(-1)">‹</button>
@@ -157,40 +163,39 @@
     </div>
     <div class="row">
       <button class="ghost" onclick="jumpToday()">今天</button>
-      <button onclick="openBackupModal()">備份/還原</button>
+      <button onclick="openBackupModal()">備份</button>
     </div>
   </header>
 
-  <!-- Tab 2 Header -->
   <header id="hdr-stk" class="hidden">
     <div class="month-nav">S&amp;P 500 看板</div>
     <div class="row">
-      <button onclick="openAlertModal()">🏆 漲幅提醒</button>
+      <button onclick="openAlertModal()">🏆 提醒</button>
       <button onclick="refreshRemoteStocks()">↻ 更新</button>
       <button onclick="openUrlModal()">網址</button>
     </div>
   </header>
 
-  <!-- Tab 1: Calendar -->
   <main id="tab-cal">
     <div class="weekdays">
-      <span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span>
+      <span>週日</span><span>週一</span><span>週二</span><span>週三</span><span>週四</span><span>週五</span><span>週六</span>
     </div>
     <div id="cal-grid" class="cal-grid"></div>
-    <div class="quick-panel">
-      <div class="panel-head">
-        <strong id="selected-date-label">快速標籤</strong>
-        <button class="ghost" onclick="openTagManager()">⚙ 自訂標籤</button>
+    <div class="quick-bar">
+      <div class="row between">
+        <strong id="selected-date-label" style="font-size:13px">標籤：</strong>
+        <div class="row" style="gap:6px">
+          <button class="ghost" style="padding:2px 4px;font-size:12px;color:#34d399;font-weight:600" onclick="openTagEntryEditor()">＋ 添加標籤</button>
+          <button class="ghost" style="padding:2px 4px;font-size:12px" onclick="openTagManager()">⚙ 管理標籤</button>
+        </div>
       </div>
       <div id="quick-tags" class="tag-row"></div>
-      <div id="day-events" class="events-list"></div>
     </div>
-    <button class="fab" title="新增行程提醒" onclick="openEventModal()">+</button>
   </main>
 
-  <!-- Tab 2: S&P 500 -->
   <main id="tab-stk" class="hidden">
     <div id="leader-banner" class="stock-banner" onclick="openAlertModal()"></div>
+    <div id="changes-banner" class="change-banner hidden" onclick="toggleFilter('changes')"></div>
     <div class="search-wrap">
       <input id="stock-search" class="input" placeholder="搜尋代號或公司名稱（例如 NVDA、Apple）" oninput="renderStocks()" />
     </div>
@@ -199,6 +204,7 @@
       <span id="sort-1d" class="pill" onclick="setSort('1d')">日漲跌幅</span>
       <span id="sort-12m" class="pill active" onclick="setSort('12m')">12個月漲幅 ↓</span>
       <span id="flt-pinned" class="pill" onclick="toggleFilter('pinned')">僅自選 ★</span>
+      <span id="flt-changes" class="pill" onclick="toggleFilter('changes')">成分股異動</span>
       <span id="flt-ma-up" class="pill" onclick="toggleFilter('maUp')">站上520MA</span>
       <span id="flt-ma-down" class="pill" onclick="toggleFilter('maDown')">低於520MA</span>
     </div>
@@ -218,18 +224,19 @@
     const SEED_SP500 = {
       updated_at: "2026-12-09T21:35:00Z",
       market_date: "2026-12-09",
+      constituent_changes: { checked_at: "2026-12-09", added: ["PLTR"], removed: ["INTC"] },
       stocks: [
-        { symbol: "AAPL", name: "Apple Inc.", close: 244.60, change_1d_pct: 0.85, change_1m_pct: 4.12, change_3m_pct: 9.80, change_6m_pct: 16.40, change_12m_pct: 25.30, change_ytd_pct: 23.10, ma520: 212.40, ma520_diff_pct: 15.16, above_ma520: true },
-        { symbol: "AMZN", name: "Amazon.com Inc.", close: 226.15, change_1d_pct: 1.34, change_1m_pct: 6.80, change_3m_pct: 14.20, change_6m_pct: 21.50, change_12m_pct: 38.90, change_ytd_pct: 35.40, ma520: 188.90, ma520_diff_pct: 19.72, above_ma520: true },
-        { symbol: "AVGO", name: "Broadcom Inc.", close: 182.40, change_1d_pct: 2.15, change_1m_pct: 9.40, change_3m_pct: 19.30, change_6m_pct: 29.80, change_12m_pct: 64.20, change_ytd_pct: 58.70, ma520: 146.30, ma520_diff_pct: 24.68, above_ma520: true },
-        { symbol: "BRK.B", name: "Berkshire Hathaway Inc.", close: 468.20, change_1d_pct: -0.32, change_1m_pct: 1.45, change_3m_pct: 4.10, change_6m_pct: 11.20, change_12m_pct: 22.80, change_ytd_pct: 21.40, ma520: 418.50, ma520_diff_pct: 11.88, above_ma520: true },
-        { symbol: "GOOGL", name: "Alphabet Inc.", close: 184.75, change_1d_pct: 1.12, change_1m_pct: 5.30, change_3m_pct: 11.40, change_6m_pct: 10.20, change_12m_pct: 27.60, change_ytd_pct: 25.80, ma520: 162.80, ma520_diff_pct: 13.48, above_ma520: true },
-        { symbol: "INTC", name: "Intel Corporation", close: 21.40, change_1d_pct: -2.45, change_1m_pct: -6.10, change_3m_pct: -11.30, change_6m_pct: -28.40, change_12m_pct: -46.80, change_ytd_pct: -49.10, ma520: 31.60, ma520_diff_pct: -32.28, above_ma520: false },
-        { symbol: "META", name: "Meta Platforms Inc.", close: 618.90, change_1d_pct: 1.88, change_1m_pct: 7.10, change_3m_pct: 15.60, change_6m_pct: 26.40, change_12m_pct: 68.50, change_ytd_pct: 65.20, ma520: 488.30, ma520_diff_pct: 26.75, above_ma520: true },
-        { symbol: "MSFT", name: "Microsoft Corporation", close: 442.80, change_1d_pct: 0.55, change_1m_pct: 2.90, change_3m_pct: 6.10, change_6m_pct: 8.70, change_12m_pct: 19.40, change_ytd_pct: 17.90, ma520: 410.60, ma520_diff_pct: 7.84, above_ma520: true },
-        { symbol: "NVDA", name: "NVIDIA Corporation", close: 148.20, change_1d_pct: 2.74, change_1m_pct: 11.60, change_3m_pct: 31.15, change_6m_pct: 44.20, change_12m_pct: 164.80, change_ytd_pct: 158.30, ma520: 98.40, ma520_diff_pct: 50.61, above_ma520: true },
-        { symbol: "PLTR", name: "Palantir Technologies Inc.", close: 74.85, change_1d_pct: 4.92, change_1m_pct: 18.40, change_3m_pct: 29.80, change_6m_pct: 89.30, change_12m_pct: 196.40, change_ytd_pct: 182.10, ma520: 35.10, ma520_diff_pct: 113.25, above_ma520: true },
-        { symbol: "TSLA", name: "Tesla Inc.", close: 389.40, change_1d_pct: 3.21, change_1m_pct: 14.50, change_3m_pct: 28.90, change_6m_pct: 62.10, change_12m_pct: 54.60, change_ytd_pct: 51.20, ma520: 244.80, ma520_diff_pct: 59.07, above_ma520: true }
+        { symbol: "AAPL", name: "Apple Inc.", close: 244.60, change_1d_pct: 0.85, change_1m_pct: 4.12, change_3m_pct: 9.80, change_6m_pct: 16.40, change_12m_pct: 25.30, change_ytd_pct: 23.10, ma520: 212.40, ma520_diff_pct: 15.16, above_ma520: true, status: "active" },
+        { symbol: "AMZN", name: "Amazon.com Inc.", close: 226.15, change_1d_pct: 1.34, change_1m_pct: 6.80, change_3m_pct: 14.20, change_6m_pct: 21.50, change_12m_pct: 38.90, change_ytd_pct: 35.40, ma520: 188.90, ma520_diff_pct: 19.72, above_ma520: true, status: "active" },
+        { symbol: "AVGO", name: "Broadcom Inc.", close: 182.40, change_1d_pct: 2.15, change_1m_pct: 9.40, change_3m_pct: 19.30, change_6m_pct: 29.80, change_12m_pct: 64.20, change_ytd_pct: 58.70, ma520: 146.30, ma520_diff_pct: 24.68, above_ma520: true, status: "active" },
+        { symbol: "BRK.B", name: "Berkshire Hathaway Inc.", close: 468.20, change_1d_pct: -0.32, change_1m_pct: 1.45, change_3m_pct: 4.10, change_6m_pct: 11.20, change_12m_pct: 22.80, change_ytd_pct: 21.40, ma520: 418.50, ma520_diff_pct: 11.88, above_ma520: true, status: "active" },
+        { symbol: "GOOGL", name: "Alphabet Inc.", close: 184.75, change_1d_pct: 1.12, change_1m_pct: 5.30, change_3m_pct: 11.40, change_6m_pct: 10.20, change_12m_pct: 27.60, change_ytd_pct: 25.80, ma520: 162.80, ma520_diff_pct: 13.48, above_ma520: true, status: "active" },
+        { symbol: "INTC", name: "Intel Corporation", close: 21.40, change_1d_pct: -2.45, change_1m_pct: -6.10, change_3m_pct: -11.30, change_6m_pct: -28.40, change_12m_pct: -46.80, change_ytd_pct: -49.10, ma520: 31.60, ma520_diff_pct: -32.28, above_ma520: false, status: "removed", removed_at: "2026-12-09" },
+        { symbol: "META", name: "Meta Platforms Inc.", close: 618.90, change_1d_pct: 1.88, change_1m_pct: 7.10, change_3m_pct: 15.60, change_6m_pct: 26.40, change_12m_pct: 68.50, change_ytd_pct: 65.20, ma520: 488.30, ma520_diff_pct: 26.75, above_ma520: true, status: "active" },
+        { symbol: "MSFT", name: "Microsoft Corporation", close: 442.80, change_1d_pct: 0.55, change_1m_pct: 2.90, change_3m_pct: 6.10, change_6m_pct: 8.70, change_12m_pct: 19.40, change_ytd_pct: 17.90, ma520: 410.60, ma520_diff_pct: 7.84, above_ma520: true, status: "active" },
+        { symbol: "NVDA", name: "NVIDIA Corporation", close: 148.20, change_1d_pct: 2.74, change_1m_pct: 11.60, change_3m_pct: 31.15, change_6m_pct: 44.20, change_12m_pct: 164.80, change_ytd_pct: 158.30, ma520: 98.40, ma520_diff_pct: 50.61, above_ma520: true, status: "active" },
+        { symbol: "PLTR", name: "Palantir Technologies Inc.", close: 74.85, change_1d_pct: 4.92, change_1m_pct: 18.40, change_3m_pct: 29.80, change_6m_pct: 89.30, change_12m_pct: 196.40, change_ytd_pct: 182.10, ma520: 35.10, ma520_diff_pct: 113.25, above_ma520: true, status: "added" },
+        { symbol: "TSLA", name: "Tesla Inc.", close: 389.40, change_1d_pct: 3.21, change_1m_pct: 14.50, change_3m_pct: 28.90, change_6m_pct: 62.10, change_12m_pct: 54.60, change_ytd_pct: 51.20, ma520: 244.80, ma520_diff_pct: 59.07, above_ma520: true, status: "active" }
       ]
     };
 
@@ -242,7 +249,7 @@
     const STORE_KEYS = {
       tags: "oled_cal_tags_v1",
       dayTags: "oled_cal_daytags_v1",
-      events: "oled_cal_events_v1",
+      entries: "oled_cal_tag_entries_v1",
       pinned: "oled_sp500_pinned_v1",
       url: "oled_sp500_url_v1",
       cache: "oled_sp500_cache_v1",
@@ -257,7 +264,7 @@
       "ytd": { label: "年初至今 (YTD)", field: "change_ytd_pct" },
       "1d": { label: "今日 (1D)", field: "change_1d_pct" }
     };
-
+    const WEEKDAYS = ["週日", "週一", "週二", "週三", "週四", "週五", "週六"];
     const loadJson = (k, fallback) => {
       try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : fallback; }
       catch { return fallback; }
@@ -266,8 +273,7 @@
 
     let state = {
       tags: loadJson(STORE_KEYS.tags, DEFAULT_TAGS),
-      dayTags: loadJson(STORE_KEYS.dayTags, {}),
-      events: loadJson(STORE_KEYS.events, []),
+      entries: loadJson(STORE_KEYS.entries, []),
       pinned: new Set(loadJson(STORE_KEYS.pinned, [])),
       url: localStorage.getItem(STORE_KEYS.url) || "https://raw.githubusercontent.com/p109591769/oled-calendar-sp500/main/data/sp500.json",
       sp500: loadJson(STORE_KEYS.cache, SEED_SP500),
@@ -278,6 +284,25 @@
       sortDesc: true,
       filter: "all"
     };
+
+    (function migrateLegacy() {
+      const legacy = loadJson(STORE_KEYS.dayTags, {});
+      if (!Object.keys(legacy).length) return;
+      Object.entries(legacy).forEach(([dKey, tids]) => {
+        (tids || []).forEach((tid) => {
+          const t = state.tags.find((x) => x.id === tid);
+          if (!t) return;
+          if (!state.entries.some((e) => e.dateKey === dKey && e.title === t.name)) {
+            state.entries.push({
+              id: `mig_${dKey}_${t.id}`, dateKey: dKey, title: t.name, note: "",
+              tagId: t.id, color: t.color, reminderEnabled: false, reminderAt: null, fired: false
+            });
+          }
+        });
+      });
+      saveJson(STORE_KEYS.entries, state.entries);
+      localStorage.removeItem(STORE_KEYS.dayTags);
+    })();
 
     const pad = (n) => String(n).padStart(2, "0");
     const dateKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -290,12 +315,10 @@
       document.getElementById("nav-cal").classList.toggle("active", tab === "cal");
       document.getElementById("nav-stk").classList.toggle("active", tab === "stk");
     }
-
     function changeMonth(delta) {
       state.focused = new Date(state.focused.getFullYear(), state.focused.getMonth() + delta, 1);
       renderCalendar();
     }
-
     function jumpToday() {
       const n = new Date();
       state.focused = new Date(n.getFullYear(), n.getMonth(), 1);
@@ -308,220 +331,398 @@
       document.getElementById("month-title").textContent = `${y}年${pad(m + 1)}月`;
 
       const first = new Date(y, m, 1);
-      const start = new Date(y, m, 1 - first.getDay());
+      const leadingBlanks = first.getDay();
+      const daysInMonth = new Date(y, m + 1, 0).getDate();
+      const rowCount = Math.ceil((leadingBlanks + daysInMonth) / 7);
+      const cellCount = rowCount * 7;
       const todayStr = dateKey(new Date());
       const selStr = dateKey(state.selected);
       const grid = document.getElementById("cal-grid");
+      grid.style.gridTemplateRows = `repeat(${rowCount}, 1fr)`;
       grid.innerHTML = "";
 
-      for (let i = 0; i < 42; i++) {
-        const dt = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+      for (let i = 0; i < cellCount; i++) {
+        const dayNum = i - leadingBlanks + 1;
+        if (dayNum < 1 || dayNum > daysInMonth) {
+          const blank = document.createElement("div");
+          blank.className = "day-cell";
+          blank.style.background = "#030303";
+          blank.style.borderColor = "transparent";
+          blank.style.cursor = "default";
+          grid.appendChild(blank);
+          continue;
+        }
+        const dt = new Date(y, m, dayNum);
         const key = dateKey(dt);
         const cell = document.createElement("div");
         cell.className = "day-cell" +
-          (dt.getMonth() !== m ? " other-month" : "") +
           (dt.getDay() === 0 ? " sun" : "") +
           (key === todayStr ? " today" : "") +
           (key === selStr ? " selected" : "");
 
-        const hasEv = state.events.some((e) => e.dateKey === key);
-        const tagIds = state.dayTags[key] || [];
-        const tagsHtml = tagIds.slice(0, 3).map((tid) => {
-          const t = state.tags.find((x) => x.id === tid);
-          return t ? `<div class="cell-tag" style="background:${t.color}">${escapeHtml(t.name)}</div>` : "";
-        }).join("");
+        const dayEntries = state.entries.filter((e) => e.dateKey === key);
+        const hasRem = dayEntries.some((e) => e.reminderEnabled);
+        const shown = dayEntries.slice(0, 4);
+        const extra = dayEntries.length - shown.length;
+        const tagsHtml = shown.map((ev) =>
+          `<div class="cell-tag" style="background:${ev.color || "#1E3A8A"}">${escapeHtml(ev.title)}</div>`
+        ).join("") + (extra > 0 ? `<div style="font-size:9px;color:#9ca3af;text-align:center">+${extra}</div>` : "");
 
         cell.innerHTML = `
-          <div class="day-top">
-            <span class="day-num">${dt.getDate()}</span>
-            ${hasEv ? '<span class="event-dot"></span>' : ""}
-          </div>
+          <div class="day-top"><span class="day-num">${dt.getDate()}</span>${hasRem ? '<span class="rem-dot"></span>' : ""}</div>
           <div class="cell-tags">${tagsHtml}</div>
         `;
         cell.onclick = () => {
           state.selected = dt;
-          if (dt.getMonth() !== m || dt.getFullYear() !== y) {
-            state.focused = new Date(dt.getFullYear(), dt.getMonth(), 1);
-          }
           renderCalendar();
-        };
-        cell.ondblclick = () => {
-          state.selected = dt;
-          renderCalendar();
-          openEventModal();
         };
         grid.appendChild(cell);
       }
-      renderQuickPanel();
+      renderQuickBar();
     }
 
-    function renderQuickPanel() {
+    function renderQuickBar() {
       const selKey = dateKey(state.selected);
       document.getElementById("selected-date-label").textContent =
-        `快速標籤 · ${state.selected.getMonth() + 1}/${state.selected.getDate()}`;
-      const activeIds = state.dayTags[selKey] || [];
+        `${state.selected.getMonth() + 1}/${state.selected.getDate()} 標籤：`;
+      const dayEntries = state.entries.filter((e) => e.dateKey === selKey);
+      const unusedPresets = state.tags.filter((t) => !dayEntries.some((e) => e.tagId === t.id || e.title === t.name));
       const row = document.getElementById("quick-tags");
       row.innerHTML = "";
-      state.tags.forEach((tag) => {
+
+      dayEntries.forEach((entry) => {
         const chip = document.createElement("span");
-        const isActive = activeIds.includes(tag.id);
-        chip.className = "tag-chip" + (isActive ? " active" : "");
+        chip.className = "tag-chip active";
+        chip.style.background = entry.color || "#1E3A8A";
+        chip.textContent = `✓ ${entry.title}${entry.reminderEnabled ? " ⏰" : ""} ⋯`;
+        chip.onclick = () => openTagActionMenu(entry.id);
+        row.appendChild(chip);
+      });
+
+      unusedPresets.forEach((tag) => {
+        const chip = document.createElement("span");
+        chip.className = "tag-chip";
         chip.style.background = tag.color;
-        chip.textContent = (isActive ? "✓ " : "") + tag.name;
+        chip.textContent = tag.name;
         chip.onclick = () => {
-          const arr = [...(state.dayTags[selKey] || [])];
-          const idx = arr.indexOf(tag.id);
-          if (idx >= 0) arr.splice(idx, 1); else arr.push(tag.id);
-          if (arr.length) state.dayTags[selKey] = arr; else delete state.dayTags[selKey];
-          saveJson(STORE_KEYS.dayTags, state.dayTags);
+          state.entries.push({
+            id: `ev_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            dateKey: selKey, title: tag.name, note: "", tagId: tag.id, color: tag.color,
+            reminderEnabled: false, reminderAt: null, fired: false
+          });
+          saveJson(STORE_KEYS.entries, state.entries);
           renderCalendar();
         };
         row.appendChild(chip);
       });
-
-      const list = document.getElementById("day-events");
-      const dayEvs = state.events.filter((e) => e.dateKey === selKey);
-      if (!dayEvs.length) {
-        list.innerHTML = `<div style="font-size:12px;color:#6b7280">本日無行程，雙擊日期或點右下角「+」新增提醒</div>`;
-      } else {
-        list.innerHTML = dayEvs.map((ev) => `
-          <div class="event-item">
-            <div>
-              <div style="font-size:13px;font-weight:600">${escapeHtml(ev.title)}</div>
-              <div style="font-size:11px;color:#9ca3af">${ev.reminderEnabled && ev.reminderAt ? "⏰ " + ev.reminderAt.replace("T", " ") : "無提醒"}${ev.note ? " · " + escapeHtml(ev.note) : ""}</div>
-            </div>
-            <div class="row">
-              <button onclick="openEventModal('${ev.id}')">編輯</button>
-              <button class="danger" onclick="deleteEvent('${ev.id}')">刪</button>
-            </div>
-          </div>
-        `).join("");
-      }
     }
 
-    function openEventModal(editId) {
-      const existing = editId ? state.events.find((e) => e.id === editId) : null;
+    function openTagActionMenu(entryId) {
+      const ev = state.entries.find((e) => e.id === entryId);
+      if (!ev) return;
+      const sameCount = state.entries.filter((e) => e.title === ev.title).length;
+      document.getElementById("modal-body").innerHTML = `
+        <div class="row between">
+          <div class="row">
+            <span class="badge" style="background:${ev.color || "#1E3A8A"};font-size:13px;padding:4px 10px">${escapeHtml(ev.title)}</span>
+            <span style="font-size:12px;color:#9ca3af">${ev.dateKey}${ev.reminderEnabled && ev.reminderAt ? " · ⏰ " + ev.reminderAt.replace("T", " ") : ""}</span>
+          </div>
+          <button onclick="closeModal()">✕</button>
+        </div>
+        ${ev.note ? `<div style="font-size:12px;color:#d1d5db">備註：${escapeHtml(ev.note)}</div>` : ""}
+        <button onclick="openTagEntryEditor('${ev.id}')">✏️ 編輯標籤（標題 / 備註 / 通知提醒）</button>
+        <button onclick="openMultiCopyModal('${ev.id}')">📋 複製標籤（單日 / 連續多選日期貼上）</button>
+        <button onclick="openRecurringCopyModal('${ev.id}')">🗓 複製至固定月份的某天（週期 / 批量排班）</button>
+        <hr style="border-color:#242424;width:100%;margin:2px 0" />
+        <button class="danger" onclick="confirmPermanentlyDeleteTag('${ev.id}')">🗑 永久刪除此標籤</button>
+        <button class="danger" onclick="confirmDeleteAllSameTitle('${ev.id}', ${sameCount})">🧹 刪除全部相同名稱的標籤（共 ${sameCount} 筆）</button>
+      `;
+      openModal();
+    }
+
+    function openTagEntryEditor(editId) {
+      const existing = editId ? state.entries.find((e) => e.id === editId) : null;
       const key = existing ? existing.dateKey : dateKey(state.selected);
       const defaultRem = existing?.reminderAt || `${key}T07:30`;
-      const body = document.getElementById("modal-body");
-      body.innerHTML = `
-        <div class="row between"><strong>${existing ? "編輯行程" : "新增行程"} · ${key}</strong><button onclick="closeModal()">✕</button></div>
-        <label>行程標題</label>
-        <input id="ev-title" class="input" value="${escapeHtml(existing?.title || "")}" placeholder="例如：早班報到、繳交報告" />
+      const colors = ["#2563EB", "#1E3A8A", "#0891B2", "#10B981", "#65A30D", "#D97706", "#EA580C", "#EF4444", "#EC4899", "#9333EA", "#4F46E5", "#4B5563"];
+      const pickedColor = existing?.color || colors[0];
+      document.getElementById("modal-body").innerHTML = `
+        <div class="row between"><strong>${existing ? "編輯標籤" : "添加標籤"} · ${key}</strong><button onclick="closeModal()">✕</button></div>
+        <label>選擇快速標籤</label>
+        <div class="row wrap">
+          ${state.tags.map((t) => `<span class="tag-chip active" style="background:${t.color}" onclick="applyPreset('${escapeHtml(t.name)}','${t.color}','${t.id}')">${escapeHtml(t.name)}</span>`).join("")}
+        </div>
+        <label>標籤標題</label>
+        <input id="ev-title" class="input" value="${escapeHtml(existing?.title || "")}" placeholder="例如：TS、國際警衛、眾安" />
+        <input id="ev-tag-id" type="hidden" value="${escapeHtml(existing?.tagId || "")}" />
+        <input id="ev-color" type="hidden" value="${pickedColor}" />
+        <div id="ev-color-row" class="row wrap">
+          ${colors.map((c) => `<button type="button" data-color="${c}" style="background:${c};width:30px;height:30px;border-radius:50%;padding:0;color:#fff;font-size:13px;font-weight:700;border:${c===pickedColor?'2.5px solid #fff':'1px solid rgba(255,255,255,0.2)'};box-shadow:${c===pickedColor?'0 0 0 2px rgba(255,255,255,0.45)':'none'}" onclick="selectEditorColor('${c}')">${c===pickedColor?'✓':''}</button>`).join("")}
+        </div>
         <label>備註</label>
         <textarea id="ev-note" class="input">${escapeHtml(existing?.note || "")}</textarea>
-        <label class="row"><input type="checkbox" id="ev-rem-on" ${existing ? (existing.reminderEnabled ? "checked" : "") : "checked"} /> 開啟本地通知提醒</label>
+        <label class="row"><input type="checkbox" id="ev-rem-on" ${existing?.reminderEnabled ? "checked" : ""} /> 開啟本地通知提醒</label>
         <div class="row">
           <button type="button" onclick="setRemPreset('${key}', 0, '07:30')">當天 07:30</button>
           <button type="button" onclick="setRemPreset('${key}', -1, '21:00')">前一天 21:00</button>
         </div>
         <input id="ev-rem-at" type="datetime-local" class="input" value="${defaultRem}" />
-        <button class="primary" onclick="saveEvent('${key}', '${existing?.id || ""}')">儲存行程</button>
+        <button class="primary" onclick="saveTagEntry('${key}', '${existing?.id || ""}')">儲存標籤</button>
       `;
       openModal();
     }
 
+    function selectEditorColor(c) {
+      document.getElementById("ev-color").value = c;
+      document.querySelectorAll("#ev-color-row button").forEach((btn) => {
+        const active = btn.getAttribute("data-color") === c;
+        btn.style.border = active ? "2.5px solid #fff" : "1px solid rgba(255,255,255,0.2)";
+        btn.style.boxShadow = active ? "0 0 0 2px rgba(255,255,255,0.45)" : "none";
+        btn.textContent = active ? "✓" : "";
+      });
+    }
+    function applyPreset(name, color, tagId) {
+      document.getElementById("ev-title").value = name;
+      selectEditorColor(color);
+      document.getElementById("ev-tag-id").value = tagId;
+    }
     function setRemPreset(key, dayOffset, hhmm) {
       const base = new Date(key + "T00:00:00");
       base.setDate(base.getDate() + dayOffset);
       document.getElementById("ev-rem-at").value = `${dateKey(base)}T${hhmm}`;
     }
-
-    async function saveEvent(key, editId) {
+    async function saveTagEntry(key, editId) {
       const title = document.getElementById("ev-title").value.trim();
-      if (!title) return alert("請輸入行程標題");
+      if (!title) return alert("請輸入或選擇標籤標題");
       const note = document.getElementById("ev-note").value.trim();
+      const color = document.getElementById("ev-color").value || "#1E3A8A";
+      const tagId = document.getElementById("ev-tag-id").value || null;
       const remOn = document.getElementById("ev-rem-on").checked;
       const remAt = document.getElementById("ev-rem-at").value;
       if (remOn && "Notification" in window && Notification.permission === "default") {
         await Notification.requestPermission();
       }
+      let finalTagId = tagId;
+      const preset = state.tags.find((t) => t.name === title || t.id === tagId);
+      if (!preset) {
+        const newTag = { id: "tag_" + Date.now(), name: title, color };
+        state.tags.push(newTag);
+        saveJson(STORE_KEYS.tags, state.tags);
+        finalTagId = newTag.id;
+      }
       const item = {
         id: editId || "ev_" + Date.now(),
-        dateKey: key, title, note,
+        dateKey: key, title, note, tagId: finalTagId, color,
         reminderEnabled: remOn, reminderAt: remOn ? remAt : null, fired: false
       };
-      const idx = state.events.findIndex((e) => e.id === item.id);
-      if (idx >= 0) state.events[idx] = item; else state.events.push(item);
-      saveJson(STORE_KEYS.events, state.events);
+      const idx = state.entries.findIndex((e) => e.id === item.id);
+      if (idx >= 0) state.entries[idx] = item; else state.entries.push(item);
+      saveJson(STORE_KEYS.entries, state.entries);
       closeModal();
       renderCalendar();
     }
 
-    function deleteEvent(id) {
-      state.events = state.events.filter((e) => e.id !== id);
-      saveJson(STORE_KEYS.events, state.events);
+    let copyState = { sourceId: "", month: null, picked: new Set() };
+    function openMultiCopyModal(evId) {
+      copyState = { sourceId: evId, month: new Date(state.focused.getFullYear(), state.focused.getMonth(), 1), picked: new Set() };
+      renderMultiCopyModal();
+    }
+    function renderMultiCopyModal() {
+      const src = state.entries.find((e) => e.id === copyState.sourceId);
+      if (!src) return;
+      const y = copyState.month.getFullYear(), m = copyState.month.getMonth();
+      const first = new Date(y, m, 1);
+      const leadingBlanks = first.getDay();
+      const daysInMonth = new Date(y, m + 1, 0).getDate();
+      const cellCount = Math.ceil((leadingBlanks + daysInMonth) / 7) * 7;
+      const cells = [];
+      for (let i = 0; i < cellCount; i++) {
+        const d = i - leadingBlanks + 1;
+        if (d < 1 || d > daysInMonth) { cells.push(`<div class="mini-day" style="visibility:hidden"></div>`); continue; }
+        const k = dateKey(new Date(y, m, d));
+        const picked = copyState.picked.has(k);
+        cells.push(`<div class="mini-day ${picked ? "picked" : ""}" style="${picked ? `background:${src.color}` : ""}" onclick="toggleCopyDay('${k}')">${d}</div>`);
+      }
+      document.getElementById("modal-body").innerHTML = `
+        <div class="row between"><strong>複製「${escapeHtml(src.title)}」到多選日期</strong><button onclick="closeModal()">✕</button></div>
+        <div class="row between">
+          <button onclick="shiftCopyMonth(-1)">‹</button>
+          <strong>${y}年${pad(m + 1)}月</strong>
+          <button onclick="shiftCopyMonth(1)">›</button>
+        </div>
+        <div class="mini-grid">${cells.join("")}</div>
+        <div style="font-size:12px;color:#9ca3af">已選 ${copyState.picked.size} 天（可切換月份繼續連選）</div>
+        <button class="primary" onclick="executeMultiCopy()">貼上到已選 ${copyState.picked.size} 天</button>
+      `;
+      openModal();
+    }
+    function shiftCopyMonth(d) { copyState.month = new Date(copyState.month.getFullYear(), copyState.month.getMonth() + d, 1); renderMultiCopyModal(); }
+    function toggleCopyDay(k) { if (copyState.picked.has(k)) copyState.picked.delete(k); else copyState.picked.add(k); renderMultiCopyModal(); }
+    function executeMultiCopy() {
+      const src = state.entries.find((e) => e.id === copyState.sourceId);
+      if (!src || !copyState.picked.size) return;
+      copySourceToKeys(src, [...copyState.picked]);
+      closeModal();
       renderCalendar();
     }
 
+    let recState = { sourceId: "", months: new Set([0]), byWeekday: false, days: new Set([1]), wds: new Set([1]) };
+    function openRecurringCopyModal(evId) {
+      const src = state.entries.find((e) => e.id === evId);
+      if (!src) return;
+      const d = new Date(src.dateKey + "T00:00:00");
+      recState = { sourceId: evId, months: new Set([0]), byWeekday: false, days: new Set([d.getDate()]), wds: new Set([d.getDay()]) };
+      renderRecurringCopyModal();
+    }
+    function getMonthOptions() {
+      const now = new Date();
+      return Array.from({ length: 12 }, (_, i) => new Date(now.getFullYear(), now.getMonth() + i, 1));
+    }
+    function computeRecKeys() {
+      const opts = getMonthOptions();
+      const out = [];
+      recState.months.forEach((mi) => {
+        const ms = opts[mi];
+        const total = new Date(ms.getFullYear(), ms.getMonth() + 1, 0).getDate();
+        for (let d = 1; d <= total; d++) {
+          const dt = new Date(ms.getFullYear(), ms.getMonth(), d);
+          if ((!recState.byWeekday && recState.days.has(d)) || (recState.byWeekday && recState.wds.has(dt.getDay()))) {
+            out.push(dateKey(dt));
+          }
+        }
+      });
+      return out;
+    }
+    function renderRecurringCopyModal() {
+      const src = state.entries.find((e) => e.id === recState.sourceId);
+      if (!src) return;
+      const opts = getMonthOptions();
+      const keys = computeRecKeys();
+      document.getElementById("modal-body").innerHTML = `
+        <div class="row between"><strong>批量複製「${escapeHtml(src.title)}」</strong><button onclick="closeModal()">✕</button></div>
+        <label>1. 選擇目標月份（可複選）</label>
+        <div class="row wrap">
+          ${opts.map((dt, i) => `<span class="pill ${recState.months.has(i) ? "active" : ""}" onclick="toggleRecMonth(${i})">${dt.getFullYear()}/${dt.getMonth() + 1}月</span>`).join("")}
+        </div>
+        <label>2. 排班規則</label>
+        <div class="row">
+          <span class="pill ${!recState.byWeekday ? "active" : ""}" onclick="recState.byWeekday=false;renderRecurringCopyModal()">每月特定日期</span>
+          <span class="pill ${recState.byWeekday ? "active" : ""}" onclick="recState.byWeekday=true;renderRecurringCopyModal()">每週固定星期幾</span>
+        </div>
+        ${!recState.byWeekday
+          ? `<div class="row wrap">${Array.from({ length: 31 }, (_, i) => i + 1).map((d) => `<span class="pill ${recState.days.has(d) ? "active" : ""}" onclick="toggleRecDay(${d})">${d}</span>`).join("")}</div>`
+          : `<div class="row wrap">${WEEKDAYS.map((w, i) => `<span class="pill ${recState.wds.has(i) ? "active" : ""}" onclick="toggleRecWd(${i})">${w}</span>`).join("")}</div>`
+        }
+        <div style="font-size:12px;color:#60a5fa">預計複製至 ${keys.length} 個日期</div>
+        <button class="primary" onclick="executeRecurringCopy()">批量複製 (${keys.length})</button>
+      `;
+      openModal();
+    }
+    function toggleRecMonth(i) { if (recState.months.has(i)) recState.months.delete(i); else recState.months.add(i); renderRecurringCopyModal(); }
+    function toggleRecDay(d) { if (recState.days.has(d)) recState.days.delete(d); else recState.days.add(d); renderRecurringCopyModal(); }
+    function toggleRecWd(w) { if (recState.wds.has(w)) recState.wds.delete(w); else recState.wds.add(w); renderRecurringCopyModal(); }
+    function executeRecurringCopy() {
+      const src = state.entries.find((e) => e.id === recState.sourceId);
+      const keys = computeRecKeys();
+      if (!src || !keys.length) return;
+      copySourceToKeys(src, keys);
+      closeModal();
+      renderCalendar();
+    }
+
+    function copySourceToKeys(src, keys) {
+      keys.forEach((k, i) => {
+        state.entries.push({
+          id: `ev_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 6)}`,
+          dateKey: k, title: src.title, note: src.note, tagId: src.tagId, color: src.color,
+          reminderEnabled: false, reminderAt: null, fired: false
+        });
+      });
+      saveJson(STORE_KEYS.entries, state.entries);
+    }
+
+    function confirmPermanentlyDeleteTag(id) {
+      const ev = state.entries.find((e) => e.id === id);
+      if (!ev) return;
+      if (!confirm(`確定要永久刪除標籤「${ev.title}」嗎？\n（將從常用標籤列表中永久移除，並刪除此筆標籤，無法復原）`)) return;
+      state.entries = state.entries.filter((e) => e.id !== id);
+      state.tags = state.tags.filter((t) => t.id !== ev.tagId && t.name !== ev.title);
+      saveJson(STORE_KEYS.entries, state.entries);
+      saveJson(STORE_KEYS.tags, state.tags);
+      closeModal();
+      renderCalendar();
+    }
+    function confirmDeleteAllSameTitle(evId, count) {
+      const ev = state.entries.find((e) => e.id === evId);
+      if (!ev) return;
+      if (!confirm(`確定要刪除全部 ${count} 筆「${ev.title}」標籤嗎？（此操作無法復原）`)) return;
+      state.entries = state.entries.filter((e) => e.title !== ev.title);
+      saveJson(STORE_KEYS.entries, state.entries);
+      closeModal();
+      renderCalendar();
+    }
+
+    let tagFormColor = "#2563EB";
     function openTagManager() {
-      const colors = ["#1E3A8A", "#374151", "#4B5563", "#065F46", "#7F1D1D", "#78350F", "#4C1D95", "#0F766E"];
-      const body = document.getElementById("modal-body");
-      body.innerHTML = `
-        <div class="row between"><strong>自訂快速標籤</strong><button onclick="closeModal()">✕</button></div>
-        <div id="tm-list">
-          ${state.tags.map((t, i) => `
+      const colors = ["#2563EB", "#1E3A8A", "#0891B2", "#10B981", "#65A30D", "#D97706", "#EA580C", "#EF4444", "#EC4899", "#9333EA", "#4F46E5", "#4B5563"];
+      const selKey = dateKey(state.selected);
+      const dayLabel = `${state.selected.getMonth() + 1}/${state.selected.getDate()}`;
+      const dayEntries = state.entries.filter((e) => e.dateKey === selKey);
+      document.getElementById("modal-body").innerHTML = `
+        <div class="row between"><strong>管理標籤（${dayLabel}）</strong><button onclick="closeModal()">✕</button></div>
+        <div style="font-size:11.5px;color:#9ca3af">僅顯示「${dayLabel}」已加入的標籤，點擊移除不會永久刪除常用標籤。</div>
+        <div>
+          ${dayEntries.length ? dayEntries.map((ev) => `
             <div class="row between" style="padding:6px 0">
-              <span class="tag-chip active" style="background:${t.color}">${escapeHtml(t.name)}</span>
-              <button class="danger" onclick="removeTag(${i})">刪除</button>
+              <span class="tag-chip active" style="background:${ev.color || "#2563EB"}">${escapeHtml(ev.title)}</span>
+              <button class="danger" onclick="removeEntryFromSelectedDay('${ev.id}')">從 ${dayLabel} 移除</button>
             </div>
-          `).join("")}
+          `).join("") : `<div style="font-size:13px;color:#6b7280;text-align:center;padding:12px 0">${dayLabel} 目前沒有標籤</div>`}
         </div>
         <hr style="border-color:#222;width:100%" />
         <label>新增標籤名稱</label>
-        <input id="new-tag-name" class="input" placeholder="例如：休假、夜班" />
+        <input id="new-tag-name" class="input" placeholder="例如：TS、休假、夜班" />
         <label>選擇顏色</label>
-        <div class="row" style="flex-wrap:wrap">
-          ${colors.map((c, idx) => `<button type="button" style="background:${c};width:32px;height:32px;border-radius:50%" onclick="document.getElementById('new-tag-color').value='${c}'">${idx === 0 ? "●" : ""}</button>`).join("")}
+        <div class="row wrap">
+          ${colors.map((c) => `<button type="button" style="background:${c};width:30px;height:30px;border-radius:50%;color:#fff;font-weight:700;border:${c===tagFormColor?'2.5px solid #fff':'1px solid rgba(255,255,255,0.2)'};box-shadow:${c===tagFormColor?'0 0 0 2px rgba(255,255,255,0.45)':'none'}" onclick="tagFormColor='${c}';openTagManager()">${c===tagFormColor?'✓':''}</button>`).join("")}
         </div>
-        <input id="new-tag-color" type="hidden" value="#1E3A8A" />
         <button class="primary" onclick="addTag()">新增標籤</button>
       `;
       openModal();
     }
-
     function addTag() {
       const name = document.getElementById("new-tag-name").value.trim();
-      if (!name) return;
-      const color = document.getElementById("new-tag-color").value;
-      state.tags.push({ id: "tag_" + Date.now(), name, color });
+      if (!name) return alert("請先輸入標籤名稱");
+      state.tags.push({ id: "tag_" + Date.now(), name, color: tagFormColor });
       saveJson(STORE_KEYS.tags, state.tags);
       openTagManager();
       renderCalendar();
     }
-
-    function removeTag(idx) {
-      const removed = state.tags.splice(idx, 1)[0];
-      Object.keys(state.dayTags).forEach((k) => {
-        state.dayTags[k] = state.dayTags[k].filter((id) => id !== removed.id);
-      });
-      saveJson(STORE_KEYS.tags, state.tags);
-      saveJson(STORE_KEYS.dayTags, state.dayTags);
+    function removeEntryFromSelectedDay(entryId) {
+      state.entries = state.entries.filter((e) => e.id !== entryId);
+      saveJson(STORE_KEYS.entries, state.entries);
       openTagManager();
       renderCalendar();
     }
 
     function openBackupModal() {
       const dump = JSON.stringify({
-        version: 1, exportedAt: new Date().toISOString(),
-        tags: state.tags, dayTags: state.dayTags, events: state.events,
+        version: 3, exportedAt: new Date().toISOString(),
+        tags: state.tags, tagEntries: state.entries,
         pinnedSymbols: [...state.pinned], sp500Url: state.url, stockAlertConfig: state.alert
       }, null, 2);
-      const body = document.getElementById("modal-body");
-      body.innerHTML = `
+      document.getElementById("modal-body").innerHTML = `
         <div class="row between"><strong>JSON 備份與還原</strong><button onclick="closeModal()">✕</button></div>
         <div class="row">
           <button class="primary" onclick="downloadBackup()">下載 JSON 檔</button>
           <button onclick="document.getElementById('import-file').click()">匯入 JSON 檔</button>
           <input id="import-file" type="file" accept=".json,application/json" class="hidden" onchange="handleImportFile(event)" />
         </div>
-        <label>備份內容（可複製或貼上還原）</label>
-        <textarea id="backup-json" class="input" style="min-height:160px;font-family:monospace;font-size:11px">${escapeHtml(dump)}</textarea>
+        <textarea id="backup-json" class="input" style="min-height:150px;font-family:monospace;font-size:11px">${escapeHtml(dump)}</textarea>
         <button onclick="importFromTextarea()">從上方文字還原</button>
       `;
       openModal();
     }
-
     function downloadBackup() {
       const txt = document.getElementById("backup-json").value;
       const blob = new Blob([txt], { type: "application/json" });
@@ -530,7 +731,6 @@
       a.download = `oled_calendar_backup_${dateKey(new Date())}.json`;
       a.click();
     }
-
     function handleImportFile(e) {
       const f = e.target.files[0];
       if (!f) return;
@@ -538,17 +738,12 @@
       r.onload = () => applyBackupJson(r.result);
       r.readAsText(f);
     }
-
-    function importFromTextarea() {
-      applyBackupJson(document.getElementById("backup-json").value);
-    }
-
+    function importFromTextarea() { applyBackupJson(document.getElementById("backup-json").value); }
     function applyBackupJson(raw) {
       try {
         const d = JSON.parse(raw);
         if (Array.isArray(d.tags)) { state.tags = d.tags; saveJson(STORE_KEYS.tags, state.tags); }
-        if (d.dayTags) { state.dayTags = d.dayTags; saveJson(STORE_KEYS.dayTags, state.dayTags); }
-        if (Array.isArray(d.events)) { state.events = d.events; saveJson(STORE_KEYS.events, state.events); }
+        if (Array.isArray(d.tagEntries)) { state.entries = d.tagEntries; saveJson(STORE_KEYS.entries, state.entries); }
         if (Array.isArray(d.pinnedSymbols)) { state.pinned = new Set(d.pinnedSymbols); saveJson(STORE_KEYS.pinned, [...state.pinned]); }
         if (typeof d.sp500Url === "string") { state.url = d.sp500Url; localStorage.setItem(STORE_KEYS.url, state.url); }
         if (d.stockAlertConfig) { state.alert = d.stockAlertConfig; saveJson(STORE_KEYS.alert, state.alert); }
@@ -565,37 +760,44 @@
     function getTopGainer(periodKey) {
       const field = PERIOD_META[periodKey].field;
       return [...(state.sp500.stocks || [])]
-        .filter((s) => typeof s[field] === "number")
+        .filter((s) => s.status !== "removed" && typeof s[field] === "number")
         .sort((a, b) => b[field] - a[field])[0] || null;
     }
-
     function setSort(field) {
       if (state.sortField === field) state.sortDesc = !state.sortDesc;
       else { state.sortField = field; state.sortDesc = field !== "symbol"; }
       renderStocks();
     }
-
     function toggleFilter(flt) {
       state.filter = state.filter === flt ? "all" : flt;
       renderStocks();
     }
-
     function renderStocks() {
       const pMeta = PERIOD_META[state.alert.period || "12m"];
       const leader = getTopGainer(state.alert.period || "12m");
+      const total = (state.sp500.stocks || []).length;
       document.getElementById("leader-banner").innerHTML = `
         <div style="font-size:13px;font-weight:700">🏆 ${pMeta.label}漲幅最高：${leader ? `${leader.symbol} (${fmtPct(leader[pMeta.field])})` : "--"}</div>
-        <div style="font-size:11px;color:#9ca3af;margin-top:2px">收盤日：${state.sp500.market_date || "--"} · 共 ${(state.sp500.stocks || []).length} 檔 · ${state.alert.enabled ? "每日 " + state.alert.time + " 提醒" : "點擊設定漲幅通知"}</div>
+        <div style="font-size:11px;color:#9ca3af;margin-top:2px">收盤日：${state.sp500.market_date || "--"} · 共 ${total} 檔${total < 50 ? "（測試資料，點右上↻更新遠端500檔）" : ""} · ${state.alert.enabled ? "每日 " + state.alert.time + " 提醒" : "點擊設定漲幅通知"}</div>
       `;
+      const ch = state.sp500.constituent_changes;
+      const chBanner = document.getElementById("changes-banner");
+      if (ch && ((ch.added && ch.added.length) || (ch.removed && ch.removed.length))) {
+        chBanner.classList.remove("hidden");
+        chBanner.classList.toggle("active", state.filter === "changes");
+        chBanner.innerHTML = `
+          <span>🔄 成分股異動 (${ch.checked_at || "--"})：${ch.added?.length ? "+新納入 " + ch.added.join(", ") : ""} ${ch.removed?.length ? "-已剔除 " + ch.removed.join(", ") : ""}</span>
+          <span style="color:#a78bfa;font-weight:700;white-space:nowrap">${state.filter === "changes" ? "顯示全部" : "篩選查看"}</span>
+        `;
+      } else { chBanner.classList.add("hidden"); }
 
       const arrow = state.sortDesc ? "↓" : "↑";
       document.getElementById("sort-symbol").textContent = "依代號" + (state.sortField === "symbol" ? " " + arrow : "");
       document.getElementById("sort-1d").textContent = "日漲跌幅" + (state.sortField === "1d" ? " " + arrow : "");
       document.getElementById("sort-12m").textContent = "12個月漲幅" + (state.sortField === "12m" ? " " + arrow : "");
-      ["symbol", "1d", "12m"].forEach((k) => {
-        document.getElementById("sort-" + k).classList.toggle("active", state.sortField === k);
-      });
+      ["symbol", "1d", "12m"].forEach((k) => document.getElementById("sort-" + k).classList.toggle("active", state.sortField === k));
       document.getElementById("flt-pinned").classList.toggle("active", state.filter === "pinned");
+      document.getElementById("flt-changes").classList.toggle("active", state.filter === "changes");
       document.getElementById("flt-ma-up").classList.toggle("active", state.filter === "maUp");
       document.getElementById("flt-ma-down").classList.toggle("active", state.filter === "maDown");
 
@@ -603,11 +805,11 @@
       let list = (state.sp500.stocks || []).filter((s) => {
         if (q && !s.symbol.toLowerCase().includes(q) && !s.name.toLowerCase().includes(q)) return false;
         if (state.filter === "pinned") return state.pinned.has(s.symbol);
+        if (state.filter === "changes") return s.status === "added" || s.status === "removed";
         if (state.filter === "maUp") return s.above_ma520 === true;
         if (state.filter === "maDown") return s.above_ma520 === false;
         return true;
       });
-
       list.sort((a, b) => {
         const ap = state.pinned.has(a.symbol), bp = state.pinned.has(b.symbol);
         if (ap !== bp) return ap ? -1 : 1;
@@ -617,17 +819,19 @@
         else cmp = (a.change_12m_pct ?? -9999) - (b.change_12m_pct ?? -9999);
         return state.sortDesc ? -cmp : cmp;
       });
-
-      const box = document.getElementById("stock-list");
-      box.innerHTML = list.map((s) => {
+      document.getElementById("stock-list").innerHTML = list.map((s) => {
         const p = state.pinned.has(s.symbol);
+        const rem = s.status === "removed";
+        const add = s.status === "added";
         return `
-          <div class="stock-card ${p ? "pinned" : ""}">
+          <div class="stock-card ${p ? "pinned" : ""} ${rem ? "removed" : ""}">
             <button class="star-btn ${p ? "pinned" : ""}" onclick="togglePin('${s.symbol}')">${p ? "★" : "☆"}</button>
             <div style="flex:1;min-width:0">
-              <div class="row">
+              <div class="row wrap">
                 <strong>${s.symbol}</strong>
-                ${s.above_ma520 === true ? '<span class="ma-badge ma-up">520MA↑</span>' : s.above_ma520 === false ? '<span class="ma-badge ma-down">520MA↓</span>' : ""}
+                ${add ? '<span class="badge st-add">新納入</span>' : ""}
+                ${rem ? '<span class="badge st-rem">已剔除</span>' : ""}
+                ${s.above_ma520 === true ? '<span class="badge ma-up">520MA↑</span>' : s.above_ma520 === false ? '<span class="badge ma-down">520MA↓</span>' : ""}
               </div>
               <div style="font-size:12px;color:#9ca3af;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(s.name)}</div>
             </div>
@@ -643,31 +847,17 @@
         `;
       }).join("");
     }
-
-    function togglePin(sym) {
-      if (state.pinned.has(sym)) state.pinned.delete(sym); else state.pinned.add(sym);
-      saveJson(STORE_KEYS.pinned, [...state.pinned]);
-      renderStocks();
-    }
-
+    function togglePin(sym) { if (state.pinned.has(sym)) state.pinned.delete(sym); else state.pinned.add(sym); saveJson(STORE_KEYS.pinned, [...state.pinned]); renderStocks(); }
     function openUrlModal() {
-      const body = document.getElementById("modal-body");
-      body.innerHTML = `
+      document.getElementById("modal-body").innerHTML = `
         <div class="row between"><strong>遠端 sp500.json 網址</strong><button onclick="closeModal()">✕</button></div>
         <label>GitHub Raw URL</label>
-        <input id="remote-url-input" class="input" value="${escapeHtml(state.url)}" placeholder="https://raw.githubusercontent.com/user/repo/main/data/sp500.json" />
+        <input id="remote-url-input" class="input" value="${escapeHtml(state.url)}" />
         <button class="primary" onclick="saveRemoteUrl()">儲存並載入</button>
       `;
       openModal();
     }
-
-    function saveRemoteUrl() {
-      state.url = document.getElementById("remote-url-input").value.trim();
-      localStorage.setItem(STORE_KEYS.url, state.url);
-      closeModal();
-      refreshRemoteStocks();
-    }
-
+    function saveRemoteUrl() { state.url = document.getElementById("remote-url-input").value.trim(); localStorage.setItem(STORE_KEYS.url, state.url); closeModal(); refreshRemoteStocks(); }
     async function refreshRemoteStocks() {
       if (!state.url) return openUrlModal();
       try {
@@ -678,18 +868,14 @@
         state.sp500 = data;
         saveJson(STORE_KEYS.cache, data);
         renderStocks();
-      } catch (err) {
-        alert("載入失敗：" + err.message);
-      }
+      } catch (err) { alert("載入失敗：" + err.message); }
     }
-
     function openAlertModal() {
-      const body = document.getElementById("modal-body");
       const pKey = state.alert.period || "12m";
       const leader = getTopGainer(pKey);
-      body.innerHTML = `
+      document.getElementById("modal-body").innerHTML = `
         <div class="row between"><strong>🏆 漲幅冠軍定時提醒</strong><button onclick="closeModal()">✕</button></div>
-        <label class="row"><input type="checkbox" id="al-on" ${state.alert.enabled ? "checked" : ""} /> 啟用每日通知（需瀏覽器通知權限）</label>
+        <label class="row"><input type="checkbox" id="al-on" ${state.alert.enabled ? "checked" : ""} /> 啟用每日通知</label>
         <label>提醒時間</label>
         <input id="al-time" type="time" class="input" value="${state.alert.time || "08:30"}" />
         <label>漲幅統計區間</label>
@@ -704,82 +890,45 @@
       `;
       openModal();
     }
-
     async function saveAlertConfig() {
       const enabled = document.getElementById("al-on").checked;
-      if (enabled && "Notification" in window && Notification.permission === "default") {
-        await Notification.requestPermission();
-      }
-      state.alert = {
-        enabled,
-        time: document.getElementById("al-time").value || "08:30",
-        period: document.getElementById("al-period").value,
-        lastFiredDate: state.alert.lastFiredDate || ""
-      };
+      if (enabled && "Notification" in window && Notification.permission === "default") await Notification.requestPermission();
+      state.alert = { enabled, time: document.getElementById("al-time").value || "08:30", period: document.getElementById("al-period").value, lastFiredDate: state.alert.lastFiredDate || "" };
       saveJson(STORE_KEYS.alert, state.alert);
       closeModal();
       renderStocks();
     }
-
     async function testTopGainerNotif() {
-      if ("Notification" in window && Notification.permission !== "granted") {
-        await Notification.requestPermission();
-      }
+      if ("Notification" in window && Notification.permission !== "granted") await Notification.requestPermission();
       const pKey = document.getElementById("al-period").value;
       const leader = getTopGainer(pKey);
       const msg = leader ? `${leader.symbol} (${leader.name}) ${fmtPct(leader[PERIOD_META[pKey].field])}` : "無資料";
-      if ("Notification" in window && Notification.permission === "granted") {
-        new Notification(`🏆 ${PERIOD_META[pKey].label}漲幅最高`, { body: msg });
-      } else {
-        alert(msg);
-      }
+      if ("Notification" in window && Notification.permission === "granted") new Notification(`🏆 ${PERIOD_META[pKey].label}漲幅最高`, { body: msg });
+      else alert(msg);
     }
 
-    function fmtPct(v) {
-      if (typeof v !== "number") return "--";
-      return (v >= 0 ? "+" : "") + v.toFixed(2) + "%";
-    }
-    function escapeHtml(s) {
-      return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-    }
+    function fmtPct(v) { return typeof v === "number" ? (v >= 0 ? "+" : "") + v.toFixed(2) + "%" : "--"; }
+    function escapeHtml(s) { return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
     function openModal() { document.getElementById("modal-root").classList.remove("hidden"); }
     function closeModal() { document.getElementById("modal-root").classList.add("hidden"); }
 
-    // Background polling loop while web app is open for event reminders & daily stock alert
     setInterval(() => {
       const now = new Date();
       const nowIsoMin = `${dateKey(now)}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
       let changed = false;
-      state.events.forEach((ev) => {
+      state.entries.forEach((ev) => {
         if (ev.reminderEnabled && !ev.fired && ev.reminderAt && ev.reminderAt <= nowIsoMin) {
           ev.fired = true;
           changed = true;
           if ("Notification" in window && Notification.permission === "granted") {
-            new Notification("📅 " + ev.title, { body: `${ev.dateKey} ${ev.note || ""}` });
+            new Notification("🏷️ " + ev.title, { body: `${ev.dateKey} ${ev.note || ""}` });
           }
         }
       });
-      if (changed) saveJson(STORE_KEYS.events, state.events);
-
-      const hhmm = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
-      const today = dateKey(now);
-      if (state.alert.enabled && state.alert.time === hhmm && state.alert.lastFiredDate !== today) {
-        state.alert.lastFiredDate = today;
-        saveJson(STORE_KEYS.alert, state.alert);
-        const leader = getTopGainer(state.alert.period || "12m");
-        if (leader && "Notification" in window && Notification.permission === "granted") {
-          const pMeta = PERIOD_META[state.alert.period || "12m"];
-          new Notification(`🏆 S&P 500 ${pMeta.label}漲幅最高`, {
-            body: `${leader.symbol} (${leader.name}) ${fmtPct(leader[pMeta.field])}`
-          });
-        }
-      }
+      if (changed) saveJson(STORE_KEYS.entries, state.entries);
     }, 15000);
 
-    if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js").catch(() => {});
-    }
-
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
     renderCalendar();
     renderStocks();
   </script>

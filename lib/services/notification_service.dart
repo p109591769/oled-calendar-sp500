@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
@@ -10,7 +11,8 @@ class NotificationService {
   static final NotificationService instance = NotificationService._();
 
   static const int dailyStockAlertId = 900001;
-  static const String _calendarChannelId = 'calendar_reminders';
+  static const int constituentChangeNotifId = 900010;
+  static const String _tagChannelId = 'tag_reminders';
   static const String _stockChannelId = 'sp500_top_gainer';
 
   final FlutterLocalNotificationsPlugin _plugin =
@@ -55,33 +57,34 @@ class NotificationService {
     tz.setLocalLocation(tz.UTC);
   }
 
-  Future<void> scheduleEventReminder(CalendarEventItem item) async {
+  Future<void> scheduleTagReminder(DayTagEntry entry) async {
+    if (kIsWeb) return;
     await init();
-    await _plugin.cancel(id: item.notificationId);
+    await _plugin.cancel(id: entry.notificationId);
 
-    if (!item.reminderEnabled || item.reminderAt == null) return;
-    final target = item.reminderAt!;
+    if (!entry.reminderEnabled || entry.reminderAt == null) return;
+    final target = entry.reminderAt!;
     if (target.isBefore(DateTime.now())) return;
 
     final scheduledDate = tz.TZDateTime.from(target, tz.local);
     const details = NotificationDetails(
       android: AndroidNotificationDetails(
-        _calendarChannelId,
-        '行事曆提醒',
-        channelDescription: '個人行事曆與重要行程本地提醒',
+        _tagChannelId,
+        '標籤排班提醒',
+        channelDescription: '月曆標籤與排班本地提醒通知',
         importance: Importance.max,
         priority: Priority.high,
       ),
     );
 
-    final title = '📅 ${item.title}';
-    final body = item.note.trim().isNotEmpty
-        ? '${item.dateKey} · ${item.note.trim()}'
-        : '行程日期：${item.dateKey}';
+    final title = '🏷️ ${entry.title}';
+    final body = entry.note.trim().isNotEmpty
+        ? '${entry.dateKey} · ${entry.note.trim()}'
+        : '日期：${entry.dateKey}';
 
     try {
       await _plugin.zonedSchedule(
-        id: item.notificationId,
+        id: entry.notificationId,
         title: title,
         body: body,
         scheduledDate: scheduledDate,
@@ -90,7 +93,7 @@ class NotificationService {
       );
     } catch (_) {
       await _plugin.zonedSchedule(
-        id: item.notificationId,
+        id: entry.notificationId,
         title: title,
         body: body,
         scheduledDate: scheduledDate,
@@ -101,6 +104,7 @@ class NotificationService {
   }
 
   Future<void> cancelNotification(int id) async {
+    if (kIsWeb) return;
     await init();
     await _plugin.cancel(id: id);
   }
@@ -109,6 +113,7 @@ class NotificationService {
     StockAlertConfig config,
     Sp500Snapshot? snapshot,
   ) async {
+    if (kIsWeb) return;
     await init();
     await _plugin.cancel(id: dailyStockAlertId);
 
@@ -170,6 +175,7 @@ class NotificationService {
     StockAlertConfig config,
     Sp500Snapshot? snapshot,
   ) async {
+    if (kIsWeb) return;
     await init();
     final leader = snapshot?.topGainerFor(config.period);
     final title = '🏆 S&P 500 ${config.period.label}漲幅最高';
@@ -191,6 +197,37 @@ class NotificationService {
       id: dailyStockAlertId + 1,
       title: title,
       body: body,
+      notificationDetails: details,
+    );
+  }
+
+  Future<void> showConstituentChangesNotification(
+    ConstituentChanges changes,
+  ) async {
+    if (kIsWeb || !changes.hasChanges) return;
+    await init();
+    final parts = <String>[];
+    if (changes.added.isNotEmpty) {
+      parts.add('新納入 +: ${changes.added.join(', ')}');
+    }
+    if (changes.removed.isNotEmpty) {
+      parts.add('已剔除 -: ${changes.removed.join(', ')}');
+    }
+
+    const details = NotificationDetails(
+      android: AndroidNotificationDetails(
+        _stockChannelId,
+        'S&P 500 成分股異動提醒',
+        channelDescription: 'S&P 500 新增或剔除成分股時發出本地通知',
+        importance: Importance.high,
+        priority: Priority.high,
+      ),
+    );
+
+    await _plugin.show(
+      id: constituentChangeNotifId,
+      title: '🔔 S&P 500 成分股異動（${changes.checkedAt}）',
+      body: parts.join(' | '),
       notificationDetails: details,
     );
   }

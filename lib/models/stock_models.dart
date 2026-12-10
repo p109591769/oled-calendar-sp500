@@ -45,6 +45,35 @@ extension LookbackPeriodExt on LookbackPeriod {
   }
 }
 
+class ConstituentChanges {
+  final String checkedAt;
+  final List<String> added;
+  final List<String> removed;
+
+  const ConstituentChanges({
+    required this.checkedAt,
+    required this.added,
+    required this.removed,
+  });
+
+  bool get hasChanges => added.isNotEmpty || removed.isNotEmpty;
+
+  String get signature =>
+      '$checkedAt|${added.join(',')}|${removed.join(',')}';
+
+  factory ConstituentChanges.fromJson(Map<String, dynamic> json) {
+    return ConstituentChanges(
+      checkedAt: (json['checked_at'] ?? '').toString(),
+      added: (json['added'] as List<dynamic>? ?? [])
+          .map((e) => e.toString())
+          .toList(),
+      removed: (json['removed'] as List<dynamic>? ?? [])
+          .map((e) => e.toString())
+          .toList(),
+    );
+  }
+}
+
 class StockQuote {
   final String symbol;
   final String name;
@@ -59,6 +88,8 @@ class StockQuote {
   final double? ma520;
   final double? ma520DiffPct;
   final bool? aboveMa520;
+  final String status; // active | added | removed
+  final String? removedAt;
 
   const StockQuote({
     required this.symbol,
@@ -74,7 +105,12 @@ class StockQuote {
     this.ma520,
     this.ma520DiffPct,
     this.aboveMa520,
+    this.status = 'active',
+    this.removedAt,
   });
+
+  bool get isAdded => status == 'added';
+  bool get isRemoved => status == 'removed';
 
   static double? _toDouble(dynamic v) {
     if (v == null) return null;
@@ -97,6 +133,8 @@ class StockQuote {
       ma520: _toDouble(json['ma520']),
       ma520DiffPct: _toDouble(json['ma520_diff_pct']),
       aboveMa520: json['above_ma520'] as bool?,
+      status: (json['status'] ?? 'active').toString(),
+      removedAt: json['removed_at']?.toString(),
     );
   }
 
@@ -121,19 +159,25 @@ class StockQuote {
 class Sp500Snapshot {
   final String updatedAt;
   final String? marketDate;
+  final ConstituentChanges? constituentChanges;
   final List<StockQuote> stocks;
 
   const Sp500Snapshot({
     required this.updatedAt,
     required this.marketDate,
+    this.constituentChanges,
     required this.stocks,
   });
 
   factory Sp500Snapshot.fromJson(Map<String, dynamic> json) {
     final rawStocks = (json['stocks'] as List<dynamic>? ?? []);
+    final changesRaw = json['constituent_changes'];
     return Sp500Snapshot(
       updatedAt: (json['updated_at'] ?? '').toString(),
       marketDate: json['market_date']?.toString(),
+      constituentChanges: changesRaw is Map<String, dynamic>
+          ? ConstituentChanges.fromJson(changesRaw)
+          : null,
       stocks: rawStocks
           .whereType<Map<String, dynamic>>()
           .map(StockQuote.fromJson)
@@ -145,6 +189,7 @@ class Sp500Snapshot {
     StockQuote? best;
     double bestPct = -double.infinity;
     for (final s in stocks) {
+      if (s.isRemoved) continue;
       final val = s.pctForPeriod(period);
       if (val != null && val > bestPct) {
         bestPct = val;
@@ -155,7 +200,9 @@ class Sp500Snapshot {
   }
 
   List<StockQuote> topGainersFor(LookbackPeriod period, {int limit = 5}) {
-    final list = stocks.where((s) => s.pctForPeriod(period) != null).toList();
+    final list = stocks
+        .where((s) => !s.isRemoved && s.pctForPeriod(period) != null)
+        .toList();
     list.sort((a, b) =>
         (b.pctForPeriod(period) ?? -9999).compareTo(a.pctForPeriod(period) ?? -9999));
     return list.take(limit).toList();

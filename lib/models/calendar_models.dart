@@ -32,31 +32,37 @@ class QuickTag {
   }
 }
 
-class CalendarEventItem {
+class DayTagEntry {
   final String id;
   final String dateKey; // YYYY-MM-DD
   final String title;
   final String note;
+  final String? tagId;
+  final int colorValue;
   final bool reminderEnabled;
   final DateTime? reminderAt;
   final int notificationId;
 
-  const CalendarEventItem({
+  const DayTagEntry({
     required this.id,
     required this.dateKey,
     required this.title,
-    required this.note,
-    required this.reminderEnabled,
-    required this.reminderAt,
+    this.note = '',
+    this.tagId,
+    this.colorValue = 0xFF1E3A8A,
+    this.reminderEnabled = false,
+    this.reminderAt,
     required this.notificationId,
   });
 
-  factory CalendarEventItem.fromJson(Map<String, dynamic> json) {
-    return CalendarEventItem(
+  factory DayTagEntry.fromJson(Map<String, dynamic> json) {
+    return DayTagEntry(
       id: json['id'] as String,
       dateKey: json['dateKey'] as String,
       title: json['title'] as String,
       note: (json['note'] as String?) ?? '',
+      tagId: json['tagId'] as String?,
+      colorValue: (json['colorValue'] as int?) ?? 0xFF1E3A8A,
       reminderEnabled: (json['reminderEnabled'] as bool?) ?? false,
       reminderAt: json['reminderAt'] != null
           ? DateTime.tryParse(json['reminderAt'] as String)
@@ -70,25 +76,31 @@ class CalendarEventItem {
         'dateKey': dateKey,
         'title': title,
         'note': note,
+        'tagId': tagId,
+        'colorValue': colorValue,
         'reminderEnabled': reminderEnabled,
         'reminderAt': reminderAt?.toIso8601String(),
         'notificationId': notificationId,
       };
 
-  CalendarEventItem copyWith({
+  DayTagEntry copyWith({
     String? id,
     String? dateKey,
     String? title,
     String? note,
+    String? tagId,
+    int? colorValue,
     bool? reminderEnabled,
     DateTime? reminderAt,
     int? notificationId,
   }) {
-    return CalendarEventItem(
+    return DayTagEntry(
       id: id ?? this.id,
       dateKey: dateKey ?? this.dateKey,
       title: title ?? this.title,
       note: note ?? this.note,
+      tagId: tagId ?? this.tagId,
+      colorValue: colorValue ?? this.colorValue,
       reminderEnabled: reminderEnabled ?? this.reminderEnabled,
       reminderAt: reminderAt ?? this.reminderAt,
       notificationId: notificationId ?? this.notificationId,

@@ -5,7 +5,7 @@ import '../services/notification_service.dart';
 import '../services/sp500_service.dart';
 import '../services/storage_service.dart';
 
-enum _MaFilter { all, pinnedOnly, aboveMa520, belowMa520 }
+enum _MaFilter { all, pinnedOnly, aboveMa520, belowMa520, changesOnly }
 
 class Sp500Tab extends StatefulWidget {
   final VoidCallback onBackupRestored;
@@ -77,11 +77,22 @@ class _Sp500TabState extends State<Sp500Tab> {
       if (!mounted) return;
       setState(() {
         _snapshot = latest;
-        _statusMessage = '已更新 ${latest.stocks.length} 檔成分股';
+        _statusMessage = '已更新 ${latest.stocks.length} 檔';
       });
       if (_alertConfig.enabled) {
         await NotificationService.instance
             .scheduleDailyTopGainerAlert(_alertConfig, latest);
+      }
+
+      final changes = latest.constituentChanges;
+      if (changes != null && changes.hasChanges) {
+        final lastSig = await StorageService.instance.loadLastChangesSignature();
+        if (lastSig != changes.signature) {
+          await StorageService.instance
+              .saveLastChangesSignature(changes.signature);
+          await NotificationService.instance
+              .showConstituentChangesNotification(changes);
+        }
       }
     } catch (e) {
       if (!mounted) return;
@@ -134,6 +145,8 @@ class _Sp500TabState extends State<Sp500Tab> {
           return s.aboveMa520 == true;
         case _MaFilter.belowMa520:
           return s.aboveMa520 == false;
+        case _MaFilter.changesOnly:
+          return s.isAdded || s.isRemoved;
       }
     }).toList();
 
@@ -179,7 +192,7 @@ class _Sp500TabState extends State<Sp500Tab> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text(
-                '請填入託管在 GitHub Raw / Pages 的 sp500.json 網址，下拉更新即可 0.5 秒載入全市場 500 檔報價。',
+                '請填入託管在 GitHub Raw 的 data/sp500.json 網址，下拉更新即可載入全市場 ~500 檔報價與成分股異動偵測。',
                 style: TextStyle(fontSize: 12, color: Color(0xFF9CA3AF)),
               ),
               const SizedBox(height: 12),
@@ -189,7 +202,7 @@ class _Sp500TabState extends State<Sp500Tab> {
                 decoration: const InputDecoration(
                   labelText: 'JSON URL',
                   hintText:
-                      'https://raw.githubusercontent.com/<user>/<repo>/main/data/sp500.json',
+                      'https://raw.githubusercontent.com/p109591769/oled-calendar-sp500/main/data/sp500.json',
                   border: OutlineInputBorder(),
                 ),
               ),
@@ -456,26 +469,21 @@ class _Sp500TabState extends State<Sp500Tab> {
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 8),
+                  if (s.isAdded)
+                    _StatusBadge('新納入', const Color(0xFF1D4ED8)),
+                  if (s.isRemoved)
+                    _StatusBadge(
+                      '已剔除${s.removedAt != null ? ' (${s.removedAt})' : ''}',
+                      const Color(0xFF991B1B),
+                    ),
+                  const SizedBox(width: 6),
                   if (s.aboveMa520 != null)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: s.aboveMa520!
-                            ? const Color(0xFF065F46)
-                            : const Color(0xFF7F1D1D),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        s.aboveMa520! ? '站上 520 均線' : '低於 520 均線',
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
+                    _StatusBadge(
+                      s.aboveMa520! ? '站上 520 均線' : '低於 520 均線',
+                      s.aboveMa520!
+                          ? const Color(0xFF065F46)
+                          : const Color(0xFF7F1D1D),
                     ),
                   const Spacer(),
                   Text(
@@ -536,6 +544,8 @@ class _Sp500TabState extends State<Sp500Tab> {
 
     final stocks = _filteredAndSortedStocks();
     final leader = _snapshot?.topGainerFor(_alertConfig.period);
+    final changes = _snapshot?.constituentChanges;
+    final totalCount = _snapshot?.stocks.length ?? 0;
 
     return Scaffold(
       appBar: AppBar(
@@ -578,7 +588,7 @@ class _Sp500TabState extends State<Sp500Tab> {
           GestureDetector(
             onTap: _openTopGainerAlertSheet,
             child: Container(
-              margin: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+              margin: const EdgeInsets.fromLTRB(12, 4, 12, 6),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
                 color: const Color(0xFF111827),
@@ -604,8 +614,8 @@ class _Sp500TabState extends State<Sp500Tab> {
                           ),
                         ),
                         Text(
-                          '收盤日：${_snapshot?.marketDate ?? '--'} · 共 ${_snapshot?.stocks.length ?? 0} 檔'
-                          '${_alertConfig.enabled ? ' · 每日 ${_alertConfig.hour.toString().padLeft(2, '0')}:${_alertConfig.minute.toString().padLeft(2, '0')} 提醒' : ' · 點擊設定每日提醒'}'
+                          '收盤日：${_snapshot?.marketDate ?? '--'} · 共 $totalCount 檔'
+                          '${totalCount < 50 ? ' (目前為內建測試資料，請跑 GitHub Update 腳本後按右上↻更新)' : ''}'
                           '${_statusMessage != null ? ' · $_statusMessage' : ''}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -622,6 +632,59 @@ class _Sp500TabState extends State<Sp500Tab> {
               ),
             ),
           ),
+
+          // Constituent Changes Banner (S&P 500 新增 / 剔除偵測)
+          if (changes != null && changes.hasChanges)
+            GestureDetector(
+              onTap: () => setState(() {
+                _filter = _filter == _MaFilter.changesOnly
+                    ? _MaFilter.all
+                    : _MaFilter.changesOnly;
+              }),
+              child: Container(
+                margin: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF161326),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: _filter == _MaFilter.changesOnly
+                        ? const Color(0xFFA78BFA)
+                        : const Color(0xFF2E264C),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.sync_alt,
+                        size: 16, color: Color(0xFFA78BFA)),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        '成分股異動 (${changes.checkedAt})：'
+                        '${changes.added.isNotEmpty ? ' +新納入 ${changes.added.join(", ")}' : ''}'
+                        '${changes.removed.isNotEmpty ? '  -已剔除 ${changes.removed.join(", ")}' : ''}',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: Color(0xFFE5E7EB),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      _filter == _MaFilter.changesOnly ? '顯示全部' : '篩選查看',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFFA78BFA),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
 
           // Search Box
           Padding(
@@ -694,6 +757,14 @@ class _Sp500TabState extends State<Sp500Tab> {
                 ),
                 const SizedBox(width: 6),
                 FilterChip(
+                  label: const Text('成分股異動'),
+                  selected: _filter == _MaFilter.changesOnly,
+                  onSelected: (v) => setState(
+                    () => _filter = v ? _MaFilter.changesOnly : _MaFilter.all,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                FilterChip(
                   label: const Text('站上520MA'),
                   selected: _filter == _MaFilter.aboveMa520,
                   onSelected: (v) => setState(
@@ -749,15 +820,19 @@ class _Sp500TabState extends State<Sp500Tab> {
                               vertical: 10,
                             ),
                             decoration: BoxDecoration(
-                              color: isPinned
-                                  ? const Color(0xFF141824)
-                                  : const Color(0xFF0E0E0E),
+                              color: s.isRemoved
+                                  ? const Color(0xFF1A0F12)
+                                  : isPinned
+                                      ? const Color(0xFF141824)
+                                      : const Color(0xFF0E0E0E),
                               borderRadius: BorderRadius.circular(12),
                               border: Border.all(
-                                color: isPinned
-                                    ? const Color(0xFF3B82F6)
-                                        .withValues(alpha: 0.45)
-                                    : const Color(0xFF1E1E1E),
+                                color: s.isRemoved
+                                    ? const Color(0xFF7F1D1D)
+                                    : isPinned
+                                        ? const Color(0xFF3B82F6)
+                                            .withValues(alpha: 0.45)
+                                        : const Color(0xFF1E1E1E),
                               ),
                             ),
                             child: Row(
@@ -794,29 +869,28 @@ class _Sp500TabState extends State<Sp500Tab> {
                                             ),
                                           ),
                                           const SizedBox(width: 6),
+                                          if (s.isAdded) ...[
+                                            _StatusBadge(
+                                              '新納入',
+                                              const Color(0xFF1D4ED8),
+                                            ),
+                                            const SizedBox(width: 4),
+                                          ],
+                                          if (s.isRemoved) ...[
+                                            _StatusBadge(
+                                              '已剔除',
+                                              const Color(0xFF991B1B),
+                                            ),
+                                            const SizedBox(width: 4),
+                                          ],
                                           if (s.aboveMa520 != null)
-                                            Container(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                horizontal: 5,
-                                                vertical: 1,
-                                              ),
-                                              decoration: BoxDecoration(
-                                                color: s.aboveMa520!
-                                                    ? const Color(0xFF064E3B)
-                                                    : const Color(0xFF7F1D1D),
-                                                borderRadius:
-                                                    BorderRadius.circular(4),
-                                              ),
-                                              child: Text(
-                                                s.aboveMa520!
-                                                    ? '520MA↑'
-                                                    : '520MA↓',
-                                                style: const TextStyle(
-                                                  fontSize: 10,
-                                                  fontWeight: FontWeight.w600,
-                                                ),
-                                              ),
+                                            _StatusBadge(
+                                              s.aboveMa520!
+                                                  ? '520MA↑'
+                                                  : '520MA↓',
+                                              s.aboveMa520!
+                                                  ? const Color(0xFF064E3B)
+                                                  : const Color(0xFF7F1D1D),
                                             ),
                                         ],
                                       ),
@@ -890,6 +964,32 @@ class _Sp500TabState extends State<Sp500Tab> {
   static Color _pctColor(double? v) {
     if (v == null) return const Color(0xFF9CA3AF);
     return v >= 0 ? const Color(0xFF10B981) : const Color(0xFFEF4444);
+  }
+}
+
+class _StatusBadge extends StatelessWidget {
+  final String text;
+  final Color color;
+
+  const _StatusBadge(this.text, this.color);
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Text(
+        text,
+        style: const TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.w600,
+          color: Colors.white,
+        ),
+      ),
+    );
   }
 }
 

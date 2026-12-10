@@ -4,6 +4,11 @@ on:
   schedule:
     # US market closes 16:00 ET (20:00 UTC EDT / 21:00 UTC EST). Run at 21:35 UTC Tue-Sat (Mon-Fri ET close).
     - cron: "35 21 * * 2-6"
+  push:
+    branches: [ main, master ]
+    paths:
+      - "scripts/fetch_sp500.py"
+      - ".github/workflows/update-sp500.yml"
   workflow_dispatch:
 
 permissions:
@@ -37,6 +42,6 @@ jobs:
           if git diff --staged --quiet; then
             echo "No changes to data/sp500.json"
           else
-            git commit -m "chore: update sp500.json ($(date -u +'%Y-%m-%d'))"
+            git commit -m "chore: update sp500.json ($(date -u +'%Y-%m-%d')) [skip ci]"
             git push
           fi

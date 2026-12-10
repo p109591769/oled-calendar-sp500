@@ -11,12 +11,13 @@ class StorageService {
 
   static const _keyTags = 'calendar_quick_tags_v1';
   static const _keyDayTags = 'calendar_day_tags_v1';
-  static const _keyEvents = 'calendar_events_v1';
+  static const _keyTagEntries = 'calendar_tag_entries_v1';
+  static const _keyNextNotifId = 'calendar_next_notif_id_v1';
   static const _keyPinned = 'sp500_pinned_symbols_v1';
   static const _keySp500Url = 'sp500_json_url_v1';
   static const _keySp500Cache = 'sp500_cached_json_v1';
   static const _keyStockAlert = 'sp500_alert_config_v1';
-  static const _keyNextNotifId = 'calendar_next_notif_id_v1';
+  static const _keyLastChangesSig = 'sp500_last_changes_sig_v1';
 
   static const String defaultSp500Url =
       'https://raw.githubusercontent.com/p109591769/oled-calendar-sp500/main/data/sp500.json';
@@ -56,48 +57,60 @@ class StorageService {
     );
   }
 
-  Future<Map<String, List<String>>> loadDayTags() async {
+  Future<List<DayTagEntry>> loadTagEntries() async {
     final prefs = await _prefs;
-    final raw = prefs.getString(_keyDayTags);
-    if (raw == null || raw.isEmpty) return {};
-    try {
-      final decoded = jsonDecode(raw) as Map<String, dynamic>;
-      return decoded.map(
-        (key, value) => MapEntry(
-          key,
-          (value as List<dynamic>).map((e) => e.toString()).toList(),
-        ),
-      );
-    } catch (_) {
-      return {};
+    List<DayTagEntry> entries = [];
+    final raw = prefs.getString(_keyTagEntries);
+    if (raw != null && raw.isNotEmpty) {
+      try {
+        final list = jsonDecode(raw) as List<dynamic>;
+        entries = list
+            .whereType<Map<String, dynamic>>()
+            .map(DayTagEntry.fromJson)
+            .toList();
+      } catch (_) {}
     }
-  }
 
-  Future<void> saveDayTags(Map<String, List<String>> dayTags) async {
-    final prefs = await _prefs;
-    await prefs.setString(_keyDayTags, jsonEncode(dayTags));
-  }
-
-  Future<List<CalendarEventItem>> loadEvents() async {
-    final prefs = await _prefs;
-    final raw = prefs.getString(_keyEvents);
-    if (raw == null || raw.isEmpty) return [];
-    try {
-      final list = jsonDecode(raw) as List<dynamic>;
-      return list
-          .whereType<Map<String, dynamic>>()
-          .map(CalendarEventItem.fromJson)
-          .toList();
-    } catch (_) {
-      return [];
+    // Migrate legacy dayTags map if any exists
+    final legacyRaw = prefs.getString(_keyDayTags);
+    if (legacyRaw != null && legacyRaw.isNotEmpty) {
+      try {
+        final tags = await loadTags();
+        final decoded = jsonDecode(legacyRaw) as Map<String, dynamic>;
+        for (final kv in decoded.entries) {
+          final dKey = kv.key;
+          final tids = (kv.value as List<dynamic>).map((e) => e.toString());
+          for (final tid in tids) {
+            final tag = tags.where((t) => t.id == tid).firstOrNull;
+            if (tag == null) continue;
+            if (!entries.any((e) => e.dateKey == dKey && e.title == tag.name)) {
+              final nid = await allocateNotificationId();
+              entries.add(
+                DayTagEntry(
+                  id: 'mig_${dKey}_${tag.id}',
+                  dateKey: dKey,
+                  title: tag.name,
+                  tagId: tag.id,
+                  colorValue: tag.colorValue,
+                  notificationId: nid,
+                ),
+              );
+            }
+          }
+        }
+        await saveTagEntries(entries);
+        await prefs.remove(_keyDayTags);
+      } catch (_) {}
     }
+
+    return entries;
   }
 
-  Future<void> saveEvents(List<CalendarEventItem> events) async {
+  Future<void> saveTagEntries(List<DayTagEntry> entries) async {
     final prefs = await _prefs;
     await prefs.setString(
-      _keyEvents,
-      jsonEncode(events.map((e) => e.toJson()).toList()),
+      _keyTagEntries,
+      jsonEncode(entries.map((e) => e.toJson()).toList()),
     );
   }
 
@@ -157,20 +170,28 @@ class StorageService {
     await prefs.setString(_keyStockAlert, jsonEncode(config.toJson()));
   }
 
+  Future<String?> loadLastChangesSignature() async {
+    final prefs = await _prefs;
+    return prefs.getString(_keyLastChangesSig);
+  }
+
+  Future<void> saveLastChangesSignature(String sig) async {
+    final prefs = await _prefs;
+    await prefs.setString(_keyLastChangesSig, sig);
+  }
+
   Future<String> exportFullBackupJson() async {
     final tags = await loadTags();
-    final dayTags = await loadDayTags();
-    final events = await loadEvents();
+    final entries = await loadTagEntries();
     final pinned = await loadPinnedSymbols();
     final url = await loadSp500Url();
     final alertConfig = await loadStockAlertConfig();
 
     final payload = {
-      'version': 1,
+      'version': 3,
       'exportedAt': DateTime.now().toIso8601String(),
       'tags': tags.map((e) => e.toJson()).toList(),
-      'dayTags': dayTags,
-      'events': events.map((e) => e.toJson()).toList(),
+      'tagEntries': entries.map((e) => e.toJson()).toList(),
       'pinnedSymbols': pinned.toList()..sort(),
       'sp500Url': url,
       'stockAlertConfig': alertConfig.toJson(),
@@ -192,23 +213,18 @@ class StorageService {
       await saveTags(tags);
     }
 
-    if (decoded['dayTags'] is Map) {
-      final rawMap = decoded['dayTags'] as Map<String, dynamic>;
-      final dayTags = rawMap.map(
-        (k, v) => MapEntry(
-          k,
-          (v as List<dynamic>).map((e) => e.toString()).toList(),
-        ),
-      );
-      await saveDayTags(dayTags);
-    }
-
-    if (decoded['events'] is List) {
-      final events = (decoded['events'] as List)
+    if (decoded['tagEntries'] is List) {
+      final entries = (decoded['tagEntries'] as List)
           .whereType<Map<String, dynamic>>()
-          .map(CalendarEventItem.fromJson)
+          .map(DayTagEntry.fromJson)
           .toList();
-      await saveEvents(events);
+      await saveTagEntries(entries);
+    } else if (decoded['events'] is List) {
+      final entries = (decoded['events'] as List)
+          .whereType<Map<String, dynamic>>()
+          .map(DayTagEntry.fromJson)
+          .toList();
+      await saveTagEntries(entries);
     }
 
     if (decoded['pinnedSymbols'] is List) {
