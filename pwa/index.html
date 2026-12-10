@@ -782,9 +782,11 @@
       const pMeta = PERIOD_META[state.alert.period || "12m"];
       const leader = getTopGainer(state.alert.period || "12m");
       const total = (state.sp500.stocks || []).length;
+      const sch = state.alert.schedule || "off";
+      const schLabels = { off: "停用", monthly1: "每月1日", q15811: "1,5,8,11月1日", daily: "每日" };
       document.getElementById("leader-banner").innerHTML = `
         <div style="font-size:13px;font-weight:700">🏆 ${pMeta.label}漲幅最高：${leader ? `${leader.symbol} (${fmtPct(leader[pMeta.field])})` : "--"}</div>
-        <div style="font-size:11px;color:#9ca3af;margin-top:2px">收盤日：${state.sp500.market_date || "--"} · 共 ${total} 檔${total < 50 ? "（測試資料，點右上↻更新遠端500檔）" : ""} · ${state.alert.enabled ? "每日 " + state.alert.time + " 提醒" : "點擊設定漲幅通知"}</div>
+        <div style="font-size:11px;color:#9ca3af;margin-top:2px">收盤日：${state.sp500.market_date || "--"} · 共 ${total} 檔 · ${sch !== "off" ? (schLabels[sch] || "") + " " + (state.alert.time || "08:30") + " 提醒" : "點擊設定漲幅通知"}</div>
       `;
       const ch = state.sp500.constituent_changes;
       const chBanner = document.getElementById("changes-banner");
@@ -878,12 +880,20 @@
     }
     function openAlertModal() {
       const pKey = state.alert.period || "12m";
+      const sch = state.alert.schedule || "off";
       const leader = getTopGainer(pKey);
       document.getElementById("modal-body").innerHTML = `
         <div class="row between"><strong>🏆 漲幅冠軍定時提醒</strong><button onclick="closeModal()">✕</button></div>
-        <label class="row"><input type="checkbox" id="al-on" ${state.alert.enabled ? "checked" : ""} /> 啟用每日通知</label>
-        <label>提醒時間</label>
-        <input id="al-time" type="time" class="input" value="${state.alert.time || "08:30"}" />
+        <label>提醒排程與時間</label>
+        <div class="row">
+          <select id="al-schedule" class="input" style="flex:1">
+            <option value="off" ${sch === "off" ? "selected" : ""}>停用</option>
+            <option value="monthly1" ${sch === "monthly1" ? "selected" : ""}>每月 1 日</option>
+            <option value="q15811" ${sch === "q15811" ? "selected" : ""}>1, 5, 8, 11 月 1 日</option>
+            <option value="daily" ${sch === "daily" ? "selected" : ""}>每日</option>
+          </select>
+          <input id="al-time" type="time" class="input" style="width:120px" value="${state.alert.time || "08:30"}" />
+        </div>
         <label>漲幅統計區間</label>
         <select id="al-period" class="input">
           ${Object.entries(PERIOD_META).map(([k, v]) => `<option value="${k}" ${k === pKey ? "selected" : ""}>${v.label}</option>`).join("")}
@@ -891,15 +901,16 @@
         <div style="font-size:12px;color:#9ca3af">目前冠軍：${leader ? `${leader.symbol} (${fmtPct(leader[PERIOD_META[pKey].field])})` : "--"}</div>
         <div class="row">
           <button onclick="testTopGainerNotif()">測試通知</button>
-          <button class="primary" onclick="saveAlertConfig()">儲存設定</button>
+          <button class="primary" onclick="saveAlertConfig()">儲存排程</button>
         </div>
       `;
       openModal();
     }
     async function saveAlertConfig() {
-      const enabled = document.getElementById("al-on").checked;
+      const schedule = document.getElementById("al-schedule").value;
+      const enabled = schedule !== "off";
       if (enabled && "Notification" in window && Notification.permission === "default") await Notification.requestPermission();
-      state.alert = { enabled, time: document.getElementById("al-time").value || "08:30", period: document.getElementById("al-period").value, lastFiredDate: state.alert.lastFiredDate || "" };
+      state.alert = { enabled, schedule, time: document.getElementById("al-time").value || "08:30", period: document.getElementById("al-period").value, lastFiredDate: state.alert.lastFiredDate || "" };
       saveJson(STORE_KEYS.alert, state.alert);
       closeModal();
       renderStocks();

@@ -209,29 +209,94 @@ class Sp500Snapshot {
   }
 }
 
+enum StockAlertMode { off, monthly, customMonths, daily }
+
+extension StockAlertModeExt on StockAlertMode {
+  String get key {
+    switch (this) {
+      case StockAlertMode.off:
+        return 'off';
+      case StockAlertMode.monthly:
+        return 'monthly';
+      case StockAlertMode.customMonths:
+        return 'custom_months';
+      case StockAlertMode.daily:
+        return 'daily';
+    }
+  }
+
+  static StockAlertMode fromKey(String? key) {
+    return StockAlertMode.values.firstWhere(
+      (e) => e.key == key,
+      orElse: () => StockAlertMode.off,
+    );
+  }
+}
+
 class StockAlertConfig {
-  final bool enabled;
+  final StockAlertMode mode;
+  final List<int> months; // 1..12 for customMonths
+  final int dayOfMonth; // 1..28
   final int hour;
   final int minute;
   final LookbackPeriod period;
 
   const StockAlertConfig({
-    required this.enabled,
+    required this.mode,
+    required this.months,
+    required this.dayOfMonth,
     required this.hour,
     required this.minute,
     required this.period,
   });
 
+  bool get enabled => mode != StockAlertMode.off;
+
+  String get scheduleSummary {
+    switch (mode) {
+      case StockAlertMode.off:
+        return '停用';
+      case StockAlertMode.monthly:
+        return '每月$dayOfMonth日';
+      case StockAlertMode.customMonths:
+        final sorted = List<int>.from(months)..sort();
+        if (sorted.isEmpty) return '停用';
+        return '${sorted.join(",")}月$dayOfMonth日';
+      case StockAlertMode.daily:
+        return '每日';
+    }
+  }
+
   factory StockAlertConfig.defaultConfig() => const StockAlertConfig(
-        enabled: false,
+        mode: StockAlertMode.off,
+        months: [1, 5, 8, 11],
+        dayOfMonth: 1,
         hour: 8,
         minute: 30,
         period: LookbackPeriod.m12,
       );
 
   factory StockAlertConfig.fromJson(Map<String, dynamic> json) {
+    StockAlertMode parsedMode;
+    if (json['mode'] is String) {
+      parsedMode = StockAlertModeExt.fromKey(json['mode'] as String);
+    } else {
+      final legacyEnabled = (json['enabled'] as bool?) ?? false;
+      parsedMode = legacyEnabled ? StockAlertMode.monthly : StockAlertMode.off;
+    }
+
+    final rawMonths = (json['months'] as List<dynamic>?)
+        ?.map((e) => int.tryParse(e.toString()))
+        .whereType<int>()
+        .where((m) => m >= 1 && m <= 12)
+        .toList();
+
     return StockAlertConfig(
-      enabled: (json['enabled'] as bool?) ?? false,
+      mode: parsedMode,
+      months: (rawMonths == null || rawMonths.isEmpty)
+          ? const [1, 5, 8, 11]
+          : rawMonths,
+      dayOfMonth: ((json['dayOfMonth'] as int?) ?? 1).clamp(1, 28),
       hour: (json['hour'] as int?) ?? 8,
       minute: (json['minute'] as int?) ?? 30,
       period: LookbackPeriodExt.fromKey(json['period'] as String?),
@@ -239,20 +304,27 @@ class StockAlertConfig {
   }
 
   Map<String, dynamic> toJson() => {
+        'mode': mode.key,
         'enabled': enabled,
+        'months': months,
+        'dayOfMonth': dayOfMonth,
         'hour': hour,
         'minute': minute,
         'period': period.key,
       };
 
   StockAlertConfig copyWith({
-    bool? enabled,
+    StockAlertMode? mode,
+    List<int>? months,
+    int? dayOfMonth,
     int? hour,
     int? minute,
     LookbackPeriod? period,
   }) {
     return StockAlertConfig(
-      enabled: enabled ?? this.enabled,
+      mode: mode ?? this.mode,
+      months: months ?? this.months,
+      dayOfMonth: dayOfMonth ?? this.dayOfMonth,
       hour: hour ?? this.hour,
       minute: minute ?? this.minute,
       period: period ?? this.period,

@@ -122,22 +122,15 @@ class NotificationService {
   ) async {
     if (kIsWeb) return;
     await init();
+    if (!_initialized) return;
+
+    // Cancel all previous stock alert slots (base + 12 monthly slots)
     await _plugin.cancel(id: dailyStockAlertId);
+    for (int m = 1; m <= 12; m++) {
+      await _plugin.cancel(id: dailyStockAlertId + 100 + m);
+    }
 
     if (!config.enabled) return;
-
-    final now = tz.TZDateTime.now(tz.local);
-    var scheduled = tz.TZDateTime(
-      tz.local,
-      now.year,
-      now.month,
-      now.day,
-      config.hour,
-      config.minute,
-    );
-    if (!scheduled.isAfter(now)) {
-      scheduled = scheduled.add(const Duration(days: 1));
-    }
 
     final leader = snapshot?.topGainerFor(config.period);
     final title = '🏆 S&P 500 ${config.period.label}漲幅最高';
@@ -149,32 +142,115 @@ class NotificationService {
       android: AndroidNotificationDetails(
         _stockChannelId,
         'S&P 500 漲幅冠軍提醒',
-        channelDescription: '每日定時提醒指定區間漲幅最高的 S&P 500 成分股',
+        channelDescription: '依排程提醒指定區間漲幅最高的 S&P 500 成分股',
         importance: Importance.high,
         priority: Priority.high,
       ),
     );
 
-    try {
-      await _plugin.zonedSchedule(
-        id: dailyStockAlertId,
-        title: title,
-        body: body,
-        scheduledDate: scheduled,
-        notificationDetails: details,
-        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-        matchDateTimeComponents: DateTimeComponents.time,
-      );
-    } catch (_) {
-      await _plugin.zonedSchedule(
-        id: dailyStockAlertId,
-        title: title,
-        body: body,
-        scheduledDate: scheduled,
-        notificationDetails: details,
-        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-        matchDateTimeComponents: DateTimeComponents.time,
-      );
+    final now = tz.TZDateTime.now(tz.local);
+
+    Future<void> scheduleOne({
+      required int id,
+      required tz.TZDateTime when,
+      required DateTimeComponents match,
+    }) async {
+      try {
+        await _plugin.zonedSchedule(
+          id: id,
+          title: title,
+          body: body,
+          scheduledDate: when,
+          notificationDetails: details,
+          androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+          matchDateTimeComponents: match,
+        );
+      } catch (_) {
+        await _plugin.zonedSchedule(
+          id: id,
+          title: title,
+          body: body,
+          scheduledDate: when,
+          notificationDetails: details,
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          matchDateTimeComponents: match,
+        );
+      }
+    }
+
+    switch (config.mode) {
+      case StockAlertMode.off:
+        return;
+      case StockAlertMode.daily:
+        var scheduled = tz.TZDateTime(
+          tz.local,
+          now.year,
+          now.month,
+          now.day,
+          config.hour,
+          config.minute,
+        );
+        if (!scheduled.isAfter(now)) {
+          scheduled = scheduled.add(const Duration(days: 1));
+        }
+        await scheduleOne(
+          id: dailyStockAlertId,
+          when: scheduled,
+          match: DateTimeComponents.time,
+        );
+        break;
+      case StockAlertMode.monthly:
+        var scheduled = tz.TZDateTime(
+          tz.local,
+          now.year,
+          now.month,
+          config.dayOfMonth,
+          config.hour,
+          config.minute,
+        );
+        if (!scheduled.isAfter(now)) {
+          scheduled = tz.TZDateTime(
+            tz.local,
+            now.year,
+            now.month + 1,
+            config.dayOfMonth,
+            config.hour,
+            config.minute,
+          );
+        }
+        await scheduleOne(
+          id: dailyStockAlertId,
+          when: scheduled,
+          match: DateTimeComponents.dayOfMonthAndTime,
+        );
+        break;
+      case StockAlertMode.customMonths:
+        for (final m in config.months) {
+          var scheduled = tz.TZDateTime(
+            tz.local,
+            now.year,
+            m,
+            config.dayOfMonth,
+            config.hour,
+            config.minute,
+          );
+          if (!scheduled.isAfter(now)) {
+            scheduled = tz.TZDateTime(
+              tz.local,
+              now.year + 1,
+              m,
+              config.dayOfMonth,
+              config.hour,
+              config.minute,
+            );
+          }
+          await scheduleOne(
+            id: dailyStockAlertId + 100 + m,
+            when: scheduled,
+            match: DateTimeComponents.dateAndTime,
+          );
+        }
+        break;
     }
   }
 

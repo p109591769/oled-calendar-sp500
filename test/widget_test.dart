@@ -7,6 +7,9 @@ void main() {
   testWidgets('Fresh install can add tags via both 添加標籤 and 管理標籤 and open full action menu', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const OledCalendarSp500App());
+    await tester.runAsync(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    });
     await tester.pumpAndSettle();
 
     expect(find.text('月曆'), findsOneWidget);

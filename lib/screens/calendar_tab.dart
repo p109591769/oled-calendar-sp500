@@ -166,10 +166,13 @@ class _CalendarTabState extends State<CalendarTab> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       builder: (ctx) {
+        final navPad = MediaQuery.of(ctx).viewPadding.bottom;
         return SafeArea(
+          top: false,
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+            padding: EdgeInsets.fromLTRB(16, 12, 16, 24 + navPad),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -318,10 +321,12 @@ class _CalendarTabState extends State<CalendarTab> {
     final result = await showModalBottomSheet<DayTagEntry?>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       builder: (ctx) {
         return StatefulBuilder(
           builder: (ctx, setModalState) {
-            final padBottom = MediaQuery.of(ctx).viewInsets.bottom;
+            final padBottom = MediaQuery.of(ctx).viewInsets.bottom +
+                MediaQuery.of(ctx).viewPadding.bottom;
             final remDateStr =
                 '${reminderAt.year}/${reminderAt.month.toString().padLeft(2, '0')}/${reminderAt.day.toString().padLeft(2, '0')} '
                 '${reminderAt.hour.toString().padLeft(2, '0')}:${reminderAt.minute.toString().padLeft(2, '0')}';
@@ -1074,10 +1079,12 @@ class _CalendarTabState extends State<CalendarTab> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       builder: (ctx) {
         return StatefulBuilder(
           builder: (ctx, setSheetState) {
-            final padBottom = MediaQuery.of(ctx).viewInsets.bottom;
+            final padBottom = MediaQuery.of(ctx).viewInsets.bottom +
+                MediaQuery.of(ctx).viewPadding.bottom;
 
             Future<void> saveTagForm() async {
               final name = nameCtrl.text.trim();
@@ -1315,10 +1322,15 @@ class _CalendarTabState extends State<CalendarTab> {
   Future<void> _openBackupDialog() async {
     await showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
       builder: (ctx) {
-        return Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
+        final navPad = MediaQuery.of(ctx).viewPadding.bottom;
+        return SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(20, 20, 20, 28 + navPad),
+            child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -1410,6 +1422,7 @@ class _CalendarTabState extends State<CalendarTab> {
               ),
             ],
           ),
+          ),
         );
       },
     );
@@ -1486,6 +1499,7 @@ class _CalendarTabState extends State<CalendarTab> {
 
     return Scaffold(
       appBar: AppBar(
+        toolbarHeight: 48,
         titleSpacing: 6,
         title: Row(
           children: [
@@ -1525,7 +1539,7 @@ class _CalendarTabState extends State<CalendarTab> {
         children: [
           // Weekday Header (Sunday to Saturday, Sunday in red)
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
             child: Row(
               children: const [
                 _WeekdayLabel('週日', color: Color(0xFFEF4444)),
@@ -1617,7 +1631,8 @@ class _CalendarTabState extends State<CalendarTab> {
                                   Text(
                                     '${dt.day}',
                                     style: TextStyle(
-                                      fontSize: 12,
+                                      fontSize: rowCount >= 6 ? 11 : 12,
+                                      height: 1.05,
                                       fontWeight: isToday || isSelected
                                           ? FontWeight.bold
                                           : FontWeight.w500,
@@ -1637,35 +1652,38 @@ class _CalendarTabState extends State<CalendarTab> {
                                   ],
                                 ],
                               ),
-                              const SizedBox(height: 2),
+                              const SizedBox(height: 1.5),
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.stretch,
                                   children: [
                                     ...shownEntries.map((ev) {
-                                      return Container(
-                                        margin:
-                                            const EdgeInsets.only(bottom: 2),
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 2,
-                                          vertical: 1.5,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: Color(ev.colorValue),
-                                          borderRadius:
-                                              BorderRadius.circular(4),
-                                        ),
-                                        child: FittedBox(
-                                          fit: BoxFit.scaleDown,
-                                          child: Text(
-                                            ev.title,
-                                            maxLines: 1,
-                                            textAlign: TextAlign.center,
-                                            style: const TextStyle(
-                                              fontSize: 10,
-                                              height: 1.1,
-                                              color: Colors.white,
-                                              fontWeight: FontWeight.w600,
+                                      return Flexible(
+                                        child: Container(
+                                          margin: const EdgeInsets.only(
+                                            bottom: 1.5,
+                                          ),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 2,
+                                            vertical: 1,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: Color(ev.colorValue),
+                                            borderRadius:
+                                                BorderRadius.circular(4),
+                                          ),
+                                          child: FittedBox(
+                                            fit: BoxFit.scaleDown,
+                                            child: Text(
+                                              ev.title,
+                                              maxLines: 1,
+                                              textAlign: TextAlign.center,
+                                              style: const TextStyle(
+                                                fontSize: 9.5,
+                                                height: 1.05,
+                                                color: Colors.white,
+                                                fontWeight: FontWeight.w600,
+                                              ),
                                             ),
                                           ),
                                         ),
@@ -1676,7 +1694,8 @@ class _CalendarTabState extends State<CalendarTab> {
                                         '+$extraCount',
                                         textAlign: TextAlign.center,
                                         style: const TextStyle(
-                                          fontSize: 9,
+                                          fontSize: 8.5,
+                                          height: 1.0,
                                           color: Color(0xFF9CA3AF),
                                         ),
                                       ),

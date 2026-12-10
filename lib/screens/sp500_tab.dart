@@ -232,9 +232,179 @@ class _Sp500TabState extends State<Sp500Tab> {
   Future<void> _openTopGainerAlertSheet() async {
     var draft = _alertConfig;
 
+    Future<void> openSchedulePicker(
+      BuildContext sheetCtx,
+      StateSetter setSheetState,
+    ) async {
+      var tempMode = draft.mode;
+      var tempMonths = Set<int>.from(draft.months);
+      var tempDay = draft.dayOfMonth;
+
+      final updated = await showDialog<StockAlertConfig>(
+        context: sheetCtx,
+        builder: (dlgCtx) {
+          return StatefulBuilder(
+            builder: (dlgCtx, setDlgState) {
+              return AlertDialog(
+                title: const Text('提醒週期與日期'),
+                content: SizedBox(
+                  width: 340,
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            ChoiceChip(
+                              label: const Text('停用'),
+                              selected: tempMode == StockAlertMode.off,
+                              onSelected: (_) => setDlgState(
+                                () => tempMode = StockAlertMode.off,
+                              ),
+                            ),
+                            ChoiceChip(
+                              label: const Text('每月 1 日'),
+                              selected: tempMode == StockAlertMode.monthly &&
+                                  tempDay == 1,
+                              onSelected: (_) => setDlgState(() {
+                                tempMode = StockAlertMode.monthly;
+                                tempDay = 1;
+                              }),
+                            ),
+                            ChoiceChip(
+                              label: const Text('1,5,8,11月 1日'),
+                              selected:
+                                  tempMode == StockAlertMode.customMonths &&
+                                      tempMonths.length == 4 &&
+                                      tempMonths.containsAll(const [1, 5, 8, 11]) &&
+                                      tempDay == 1,
+                              onSelected: (_) => setDlgState(() {
+                                tempMode = StockAlertMode.customMonths;
+                                tempMonths = {1, 5, 8, 11};
+                                tempDay = 1;
+                              }),
+                            ),
+                            ChoiceChip(
+                              label: const Text('自訂月份'),
+                              selected: tempMode == StockAlertMode.customMonths,
+                              onSelected: (_) => setDlgState(() {
+                                tempMode = StockAlertMode.customMonths;
+                                if (tempMonths.isEmpty) {
+                                  tempMonths = {1, 5, 8, 11};
+                                }
+                              }),
+                            ),
+                            ChoiceChip(
+                              label: const Text('每日'),
+                              selected: tempMode == StockAlertMode.daily,
+                              onSelected: (_) => setDlgState(
+                                () => tempMode = StockAlertMode.daily,
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (tempMode == StockAlertMode.customMonths) ...[
+                          const SizedBox(height: 12),
+                          const Text(
+                            '選擇月份（可複選）：',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: List.generate(12, (i) => i + 1).map((m) {
+                              final sel = tempMonths.contains(m);
+                              return FilterChip(
+                                label: Text('$m月',
+                                    style: const TextStyle(fontSize: 11.5)),
+                                selected: sel,
+                                onSelected: (v) => setDlgState(() {
+                                  if (v) {
+                                    tempMonths.add(m);
+                                  } else if (tempMonths.length > 1) {
+                                    tempMonths.remove(m);
+                                  }
+                                }),
+                              );
+                            }).toList(),
+                          ),
+                        ],
+                        if (tempMode == StockAlertMode.monthly ||
+                            tempMode == StockAlertMode.customMonths) ...[
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              const Text(
+                                '每月日期：',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              DropdownButton<int>(
+                                value: tempDay,
+                                dropdownColor: const Color(0xFF1A1A1A),
+                                items: List.generate(28, (i) => i + 1)
+                                    .map((d) => DropdownMenuItem(
+                                          value: d,
+                                          child: Text('$d 號'),
+                                        ))
+                                    .toList(),
+                                onChanged: (v) {
+                                  if (v != null) {
+                                    setDlgState(() => tempDay = v);
+                                  }
+                                },
+                              ),
+                            ],
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(dlgCtx),
+                    child: const Text('取消'),
+                  ),
+                  FilledButton(
+                    onPressed: () {
+                      Navigator.pop(
+                        dlgCtx,
+                        draft.copyWith(
+                          mode: tempMode,
+                          months: (tempMonths.toList()..sort()),
+                          dayOfMonth: tempDay,
+                        ),
+                      );
+                    },
+                    child: const Text('確定'),
+                  ),
+                ],
+              );
+            },
+          );
+        },
+      );
+
+      if (updated != null) {
+        setSheetState(() => draft = updated);
+      }
+    }
+
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       builder: (ctx) {
         return StatefulBuilder(
           builder: (ctx, setSheetState) {
@@ -242,205 +412,226 @@ class _Sp500TabState extends State<Sp500Tab> {
                 _snapshot?.topGainersFor(draft.period, limit: 5) ?? const [];
             final timeStr =
                 '${draft.hour.toString().padLeft(2, '0')}:${draft.minute.toString().padLeft(2, '0')}';
+            final navPad = MediaQuery.of(ctx).viewPadding.bottom;
 
-            return Padding(
-              padding: const EdgeInsets.fromLTRB(18, 18, 18, 24),
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        const Text(
-                          '🏆 漲幅冠軍定時提醒',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
+            return SafeArea(
+              top: false,
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(18, 16, 18, 28 + navPad),
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Text(
+                            '🏆 漲幅冠軍定時提醒',
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
-                        ),
-                        const Spacer(),
-                        IconButton(
-                          icon: const Icon(Icons.close),
-                          onPressed: () => Navigator.pop(ctx),
-                        ),
-                      ],
-                    ),
-                    const Text(
-                      '每天在指定時間推播通知，告訴你指定區間至今天哪隻 S&P 500 股票漲幅 % 最高。',
-                      style: TextStyle(fontSize: 12, color: Color(0xFF9CA3AF)),
-                    ),
-                    const SizedBox(height: 12),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('啟用每日定時通知'),
-                      subtitle: Text(
-                        draft.enabled ? '每日 $timeStr 自動提醒' : '目前停用',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: Color(0xFF9CA3AF),
+                          const Spacer(),
+                          IconButton(
+                            icon: const Icon(Icons.close),
+                            onPressed: () => Navigator.pop(ctx),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          const Icon(Icons.access_time,
+                              color: Color(0xFF60A5FA), size: 20),
+                          const SizedBox(width: 8),
+                          const Text(
+                            '提醒時間',
+                            style: TextStyle(fontSize: 14),
+                          ),
+                          const Spacer(),
+                          OutlinedButton(
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 8,
+                              ),
+                            ),
+                            onPressed: () =>
+                                openSchedulePicker(ctx, setSheetState),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  draft.scheduleSummary,
+                                  style: const TextStyle(fontSize: 12.5),
+                                ),
+                                const SizedBox(width: 2),
+                                const Icon(Icons.arrow_drop_down, size: 18),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          OutlinedButton(
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                            ),
+                            onPressed: () async {
+                              final picked = await showTimePicker(
+                                context: ctx,
+                                initialTime: TimeOfDay(
+                                  hour: draft.hour,
+                                  minute: draft.minute,
+                                ),
+                              );
+                              if (picked == null) return;
+                              setSheetState(() {
+                                draft = draft.copyWith(
+                                  hour: picked.hour,
+                                  minute: picked.minute,
+                                );
+                              });
+                            },
+                            child: Text(timeStr),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        '統計區間（至最新收盤日）',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
-                      value: draft.enabled,
-                      onChanged: (v) =>
-                          setSheetState(() => draft = draft.copyWith(enabled: v)),
-                    ),
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.access_time,
-                          color: Color(0xFF60A5FA)),
-                      title: const Text('提醒時間'),
-                      trailing: OutlinedButton(
-                        onPressed: () async {
-                          final picked = await showTimePicker(
-                            context: ctx,
-                            initialTime: TimeOfDay(
-                              hour: draft.hour,
-                              minute: draft.minute,
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: LookbackPeriod.values.map((p) {
+                          final selected = draft.period == p;
+                          return ChoiceChip(
+                            label: Text(p.label),
+                            selected: selected,
+                            onSelected: (_) => setSheetState(
+                              () => draft = draft.copyWith(period: p),
                             ),
                           );
-                          if (picked == null) return;
-                          setSheetState(() {
-                            draft = draft.copyWith(
-                              hour: picked.hour,
-                              minute: picked.minute,
-                            );
-                          });
-                        },
-                        child: Text(timeStr),
+                        }).toList(),
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      '統計區間（至最新收盤日）',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
+                      const SizedBox(height: 14),
+                      Text(
+                        '目前 ${draft.period.label} 漲幅前 5 名',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFFD1D5DB),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: LookbackPeriod.values.map((p) {
-                        final selected = draft.period == p;
-                        return ChoiceChip(
-                          label: Text(p.label),
-                          selected: selected,
-                          onSelected: (_) => setSheetState(
-                            () => draft = draft.copyWith(period: p),
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                    const SizedBox(height: 14),
-                    Text(
-                      '目前 ${draft.period.label} 漲幅前 5 名',
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFFD1D5DB),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    ...topList.asMap().entries.map((entry) {
-                      final rank = entry.key + 1;
-                      final s = entry.value;
-                      final pct = s.pctForPeriod(draft.period) ?? 0;
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 3),
-                        child: Row(
-                          children: [
-                            SizedBox(
-                              width: 24,
-                              child: Text(
-                                '#$rank',
+                      const SizedBox(height: 6),
+                      ...topList.asMap().entries.map((entry) {
+                        final rank = entry.key + 1;
+                        final s = entry.value;
+                        final pct = s.pctForPeriod(draft.period) ?? 0;
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 3),
+                          child: Row(
+                            children: [
+                              SizedBox(
+                                width: 24,
+                                child: Text(
+                                  '#$rank',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    color: rank == 1
+                                        ? const Color(0xFFFBBF24)
+                                        : const Color(0xFF9CA3AF),
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                s.symbol,
+                                style:
+                                    const TextStyle(fontWeight: FontWeight.bold),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  s.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: Color(0xFF9CA3AF),
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                '${pct >= 0 ? '+' : ''}${pct.toStringAsFixed(2)}%',
                                 style: TextStyle(
                                   fontWeight: FontWeight.bold,
-                                  color: rank == 1
-                                      ? const Color(0xFFFBBF24)
-                                      : const Color(0xFF9CA3AF),
+                                  color: pct >= 0
+                                      ? const Color(0xFF10B981)
+                                      : const Color(0xFFEF4444),
                                 ),
                               ),
-                            ),
-                            Text(
-                              s.symbol,
-                              style:
-                                  const TextStyle(fontWeight: FontWeight.bold),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                s.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  color: Color(0xFF9CA3AF),
-                                ),
-                              ),
-                            ),
-                            Text(
-                              '${pct >= 0 ? '+' : ''}${pct.toStringAsFixed(2)}%',
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                color: pct >= 0
-                                    ? const Color(0xFF10B981)
-                                    : const Color(0xFFEF4444),
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
-                    }),
-                    const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            icon: const Icon(Icons.notifications_active_outlined),
-                            label: const Text('測試通知'),
-                            onPressed: () async {
-                              await NotificationService.instance
-                                  .showTopGainerTestNotification(
-                                draft,
-                                _snapshot,
-                              );
-                            },
+                            ],
                           ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: FilledButton.icon(
-                            icon: const Icon(Icons.save),
-                            label: const Text('儲存排程'),
-                            onPressed: () async {
-                              setState(() => _alertConfig = draft);
-                              await StorageService.instance
-                                  .saveStockAlertConfig(draft);
-                              await NotificationService.instance
-                                  .scheduleDailyTopGainerAlert(
-                                draft,
-                                _snapshot,
-                              );
-                              if (ctx.mounted) Navigator.pop(ctx);
-                              if (mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      draft.enabled
-                                          ? '已設定每日 $timeStr 提醒「${draft.period.label}」漲幅最高股票'
-                                          : '已關閉漲幅定時提醒',
-                                    ),
-                                  ),
+                        );
+                      }),
+                      const SizedBox(height: 16),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              icon:
+                                  const Icon(Icons.notifications_active_outlined),
+                              label: const Text('測試通知'),
+                              onPressed: () async {
+                                await NotificationService.instance
+                                    .showTopGainerTestNotification(
+                                  draft,
+                                  _snapshot,
                                 );
-                              }
-                            },
+                              },
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
-                  ],
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: FilledButton.icon(
+                              icon: const Icon(Icons.save),
+                              label: const Text('儲存排程'),
+                              onPressed: () async {
+                                setState(() => _alertConfig = draft);
+                                await StorageService.instance
+                                    .saveStockAlertConfig(draft);
+                                await NotificationService.instance
+                                    .scheduleDailyTopGainerAlert(
+                                  draft,
+                                  _snapshot,
+                                );
+                                if (ctx.mounted) Navigator.pop(ctx);
+                                if (mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        draft.enabled
+                                            ? '已設定 ${draft.scheduleSummary} $timeStr 提醒「${draft.period.label}」漲幅最高股票'
+                                            : '已關閉漲幅定時提醒',
+                                      ),
+                                    ),
+                                  );
+                                }
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
             );
@@ -453,83 +644,89 @@ class _Sp500TabState extends State<Sp500Tab> {
   void _openStockDetail(StockQuote s) {
     showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
       builder: (ctx) {
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(18, 18, 18, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Text(
-                    s.symbol,
-                    style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
+        final navPad = MediaQuery.of(ctx).viewPadding.bottom;
+        return SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(18, 18, 18, 28 + navPad),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      s.symbol,
+                      style: const TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  if (s.isAdded)
-                    _StatusBadge('新納入', const Color(0xFF1D4ED8)),
-                  if (s.isRemoved)
-                    _StatusBadge(
-                      '已剔除${s.removedAt != null ? ' (${s.removedAt})' : ''}',
-                      const Color(0xFF991B1B),
+                    const SizedBox(width: 8),
+                    if (s.isAdded)
+                      _StatusBadge('新納入', const Color(0xFF1D4ED8)),
+                    if (s.isRemoved)
+                      _StatusBadge(
+                        '已剔除${s.removedAt != null ? ' (${s.removedAt})' : ''}',
+                        const Color(0xFF991B1B),
+                      ),
+                    const SizedBox(width: 6),
+                    if (s.aboveMa520 != null)
+                      _StatusBadge(
+                        s.aboveMa520! ? '站上 520 均線' : '低於 520 均線',
+                        s.aboveMa520!
+                            ? const Color(0xFF065F46)
+                            : const Color(0xFF7F1D1D),
+                      ),
+                    const Spacer(),
+                    Text(
+                      '\$${s.close.toStringAsFixed(2)}',
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
-                  const SizedBox(width: 6),
-                  if (s.aboveMa520 != null)
-                    _StatusBadge(
-                      s.aboveMa520! ? '站上 520 均線' : '低於 520 均線',
-                      s.aboveMa520!
-                          ? const Color(0xFF065F46)
-                          : const Color(0xFF7F1D1D),
-                    ),
-                  const Spacer(),
-                  Text(
-                    '\$${s.close.toStringAsFixed(2)}',
-                    style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              Text(
-                '${s.name}${s.sector.isNotEmpty ? ' · ${s.sector}' : ''}',
-                style: const TextStyle(fontSize: 13, color: Color(0xFF9CA3AF)),
-              ),
-              const SizedBox(height: 16),
-              Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                children: [
-                  _MetricBox('今日 1D', s.change1dPct),
-                  _MetricBox('1 個月', s.change1mPct),
-                  _MetricBox('3 個月', s.change3mPct),
-                  _MetricBox('6 個月', s.change6mPct),
-                  _MetricBox('12 個月', s.change12mPct),
-                  _MetricBox('年初至今', s.changeYtdPct),
-                ],
-              ),
-              if (s.ma520 != null) ...[
-                const SizedBox(height: 14),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF1A1A1A),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text(
-                    '520 均線：\$${s.ma520!.toStringAsFixed(2)}  '
-                    '(乖離 ${s.ma520DiffPct != null ? '${s.ma520DiffPct! >= 0 ? '+' : ''}${s.ma520DiffPct!.toStringAsFixed(2)}%' : '--'})',
-                    style: const TextStyle(fontSize: 13),
-                  ),
+                  ],
                 ),
+                const SizedBox(height: 4),
+                Text(
+                  '${s.name}${s.sector.isNotEmpty ? ' · ${s.sector}' : ''}',
+                  style: const TextStyle(fontSize: 13, color: Color(0xFF9CA3AF)),
+                ),
+                const SizedBox(height: 16),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    _MetricBox('今日 1D', s.change1dPct),
+                    _MetricBox('1 個月', s.change1mPct),
+                    _MetricBox('3 個月', s.change3mPct),
+                    _MetricBox('6 個月', s.change6mPct),
+                    _MetricBox('12 個月', s.change12mPct),
+                    _MetricBox('年初至今', s.changeYtdPct),
+                  ],
+                ),
+                if (s.ma520 != null) ...[
+                  const SizedBox(height: 14),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF1A1A1A),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      '520 均線：\$${s.ma520!.toStringAsFixed(2)}  '
+                      '(乖離 ${s.ma520DiffPct != null ? '${s.ma520DiffPct! >= 0 ? '+' : ''}${s.ma520DiffPct!.toStringAsFixed(2)}%' : '--'})',
+                      style: const TextStyle(fontSize: 13),
+                    ),
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         );
       },
