@@ -32,7 +32,8 @@ jobs:
         run: |
           if [ ! -f android/gradle/wrapper/gradle-wrapper.jar ]; then
             flutter create --platforms=android --org com.oledcalendar.app --project-name oled_calendar_sp500 .tmp_scaffold
-            cp -r .tmp_scaffold/android/gradle android/
+            mkdir -p android/gradle/wrapper
+            cp .tmp_scaffold/android/gradle/wrapper/gradle-wrapper.jar android/gradle/wrapper/
             cp .tmp_scaffold/android/gradlew android/
             cp .tmp_scaffold/android/gradlew.bat android/
             cp -rn .tmp_scaffold/android/app/src/main/res/mipmap-hdpi android/app/src/main/res/ || true
