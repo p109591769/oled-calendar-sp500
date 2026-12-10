@@ -22,10 +22,10 @@ class StorageService {
   static const String defaultSp500Url =
       'https://raw.githubusercontent.com/p109591769/oled-calendar-sp500/main/data/sp500.json';
 
-  static List<QuickTag> defaultTags() => const [
-        QuickTag(id: 'tag_ts', name: 'TS', colorValue: 0xFF1E3A8A),
-        QuickTag(id: 'tag_guard', name: '國際警衛', colorValue: 0xFF374151),
-        QuickTag(id: 'tag_za', name: '眾安', colorValue: 0xFF4B5563),
+  static List<QuickTag> defaultTags() => [
+        const QuickTag(id: 'tag_ts', name: 'TS', colorValue: 0xFF1E3A8A),
+        const QuickTag(id: 'tag_guard', name: '國際警衛', colorValue: 0xFF4B5563),
+        const QuickTag(id: 'tag_za', name: '眾安', colorValue: 0xFF4B5563),
       ];
 
   Future<SharedPreferences> get _prefs => SharedPreferences.getInstance();

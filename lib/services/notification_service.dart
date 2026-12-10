@@ -22,21 +22,26 @@ class NotificationService {
   Future<void> init() async {
     if (_initialized) return;
 
-    tz_data.initializeTimeZones();
-    _configureLocalTimeZone();
+    try {
+      tz_data.initializeTimeZones();
+      _configureLocalTimeZone();
 
-    const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
-    const initSettings = InitializationSettings(android: androidSettings);
-    await _plugin.initialize(settings: initSettings);
+      const androidSettings =
+          AndroidInitializationSettings('@mipmap/ic_launcher');
+      const initSettings = InitializationSettings(android: androidSettings);
+      await _plugin.initialize(settings: initSettings);
 
-    final androidImpl = _plugin.resolvePlatformSpecificImplementation<
-        AndroidFlutterLocalNotificationsPlugin>();
-    if (androidImpl != null) {
-      await androidImpl.requestNotificationsPermission();
-      await androidImpl.requestExactAlarmsPermission();
+      final androidImpl = _plugin.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+      if (androidImpl != null) {
+        await androidImpl.requestNotificationsPermission();
+        await androidImpl.requestExactAlarmsPermission();
+      }
+
+      _initialized = true;
+    } catch (_) {
+      // Ignore in unsupported / headless test environments
     }
-
-    _initialized = true;
   }
 
   void _configureLocalTimeZone() {
@@ -60,6 +65,7 @@ class NotificationService {
   Future<void> scheduleTagReminder(DayTagEntry entry) async {
     if (kIsWeb) return;
     await init();
+    if (!_initialized) return;
     await _plugin.cancel(id: entry.notificationId);
 
     if (!entry.reminderEnabled || entry.reminderAt == null) return;
@@ -106,6 +112,7 @@ class NotificationService {
   Future<void> cancelNotification(int id) async {
     if (kIsWeb) return;
     await init();
+    if (!_initialized) return;
     await _plugin.cancel(id: id);
   }
 

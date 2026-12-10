@@ -430,10 +430,11 @@
           <button onclick="closeModal()">✕</button>
         </div>
         ${ev.note ? `<div style="font-size:12px;color:#d1d5db">備註：${escapeHtml(ev.note)}</div>` : ""}
-        <button onclick="openTagEntryEditor('${ev.id}')">✏️ 編輯標籤（標題 / 備註 / 通知提醒）</button>
-        <button onclick="openMultiCopyModal('${ev.id}')">📋 複製標籤（單日 / 連續多選日期貼上）</button>
-        <button onclick="openRecurringCopyModal('${ev.id}')">🗓 複製至固定月份的某天（週期 / 批量排班）</button>
+        <button onclick="openTagEntryEditor('${ev.id}')">✏️ 編輯標籤</button>
+        <button onclick="openMultiCopyModal('${ev.id}')">📋 複製標籤（單日 / 多選）</button>
+        <button onclick="openRecurringCopyModal('${ev.id}')">🗓 複製至固定月份</button>
         <hr style="border-color:#242424;width:100%;margin:2px 0" />
+        <button onclick="deleteSingleEntry('${ev.id}')">➖ 僅刪除當天標籤</button>
         <button class="danger" onclick="confirmPermanentlyDeleteTag('${ev.id}')">🗑 永久刪除此標籤</button>
         <button class="danger" onclick="confirmDeleteAllSameTitle('${ev.id}', ${sameCount})">🧹 刪除全部相同名稱的標籤（共 ${sameCount} 筆）</button>
       `;
@@ -641,6 +642,12 @@
       saveJson(STORE_KEYS.entries, state.entries);
     }
 
+    function deleteSingleEntry(id) {
+      state.entries = state.entries.filter((e) => e.id !== id);
+      saveJson(STORE_KEYS.entries, state.entries);
+      closeModal();
+      renderCalendar();
+    }
     function confirmPermanentlyDeleteTag(id) {
       const ev = state.entries.find((e) => e.id === id);
       if (!ev) return;
@@ -670,7 +677,6 @@
       const dayEntries = state.entries.filter((e) => e.dateKey === selKey);
       document.getElementById("modal-body").innerHTML = `
         <div class="row between"><strong>管理標籤（${dayLabel}）</strong><button onclick="closeModal()">✕</button></div>
-        <div style="font-size:11.5px;color:#9ca3af">僅顯示「${dayLabel}」已加入的標籤，點擊移除不會永久刪除常用標籤。</div>
         <div>
           ${dayEntries.length ? dayEntries.map((ev) => `
             <div class="row between" style="padding:6px 0">

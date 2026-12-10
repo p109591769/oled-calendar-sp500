@@ -77,8 +77,8 @@ class _CalendarTabState extends State<CalendarTab> {
     final entries = await StorageService.instance.loadTagEntries();
     if (!mounted) return;
     setState(() {
-      _tags = tags;
-      _entries = entries;
+      _tags = List<QuickTag>.from(tags);
+      _entries = List<DayTagEntry>.from(entries);
       _loading = false;
     });
   }
@@ -154,7 +154,7 @@ class _CalendarTabState extends State<CalendarTab> {
     await StorageService.instance.saveTagEntries(_entries);
   }
 
-  // ==================== 標籤操作選單 (a)(b)(c)(d) ====================
+  // ==================== 標籤操作選單 ====================
   Future<void> _openTagActionMenu(DayTagEntry entry) async {
     final sameNameCount =
         _entries.where((e) => e.title == entry.title).length;
@@ -165,10 +165,11 @@ class _CalendarTabState extends State<CalendarTab> {
 
     await showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       builder: (ctx) {
         return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -212,7 +213,7 @@ class _CalendarTabState extends State<CalendarTab> {
                 ),
                 if (entry.note.isNotEmpty)
                   Padding(
-                    padding: const EdgeInsets.only(top: 4, bottom: 6),
+                    padding: const EdgeInsets.only(top: 2, bottom: 4),
                     child: Text(
                       '備註：${entry.note}',
                       style: const TextStyle(
@@ -221,57 +222,66 @@ class _CalendarTabState extends State<CalendarTab> {
                       ),
                     ),
                   ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 4),
                 ListTile(
+                  dense: true,
+                  visualDensity: VisualDensity.compact,
                   leading: const Icon(Icons.edit_outlined,
                       color: Color(0xFF60A5FA)),
-                  title: const Text('編輯標籤（標題 / 備註 / 通知提醒）'),
+                  title: const Text('編輯標籤'),
                   onTap: () async {
                     Navigator.pop(ctx);
                     await _openTagEntryEditor(existing: entry);
                   },
                 ),
                 ListTile(
+                  dense: true,
+                  visualDensity: VisualDensity.compact,
                   leading:
                       const Icon(Icons.copy_all, color: Color(0xFF34D399)),
-                  title: const Text('複製標籤（單日 / 連續多選日期貼上）'),
-                  subtitle: const Text(
-                    '開啟小型月曆，支援一次點選多天批量貼上',
-                    style: TextStyle(fontSize: 12, color: Color(0xFF9CA3AF)),
-                  ),
+                  title: const Text('複製標籤（單日 / 多選）'),
                   onTap: () async {
                     Navigator.pop(ctx);
                     await _openMultiDateCopyDialog(entry);
                   },
                 ),
                 ListTile(
+                  dense: true,
+                  visualDensity: VisualDensity.compact,
                   leading: const Icon(Icons.event_repeat,
                       color: Color(0xFFA78BFA)),
-                  title: const Text('複製至固定月份的某天（週期 / 批量排班）'),
-                  subtitle: const Text(
-                    '指定目標月份與「特定日期」或「每週固定星期幾」',
-                    style: TextStyle(fontSize: 12, color: Color(0xFF9CA3AF)),
-                  ),
+                  title: const Text('複製至固定月份'),
                   onTap: () async {
                     Navigator.pop(ctx);
                     await _openRecurringCopyDialog(entry);
                   },
                 ),
-                const Divider(color: Color(0xFF262626)),
+                const Divider(color: Color(0xFF262626), height: 12),
                 ListTile(
+                  dense: true,
+                  visualDensity: VisualDensity.compact,
+                  leading: const Icon(Icons.remove_circle_outline,
+                      color: Color(0xFFFBBF24)),
+                  title: const Text('僅刪除當天標籤'),
+                  onTap: () async {
+                    Navigator.pop(ctx);
+                    await _deleteSingleEntry(entry);
+                  },
+                ),
+                ListTile(
+                  dense: true,
+                  visualDensity: VisualDensity.compact,
                   leading: const Icon(Icons.delete_forever,
                       color: Color(0xFFF87171)),
                   title: const Text('永久刪除此標籤'),
-                  subtitle: const Text(
-                    '從常用標籤列表永久移除並刪除本日此筆標籤',
-                    style: TextStyle(fontSize: 12, color: Color(0xFF9CA3AF)),
-                  ),
                   onTap: () async {
                     Navigator.pop(ctx);
                     await _confirmPermanentlyDeleteTag(entry);
                   },
                 ),
                 ListTile(
+                  dense: true,
+                  visualDensity: VisualDensity.compact,
                   leading: const Icon(Icons.delete_sweep,
                       color: Color(0xFFEF4444)),
                   title: Text('刪除全部相同名稱的標籤（共 $sameNameCount 筆）'),
@@ -965,7 +975,15 @@ class _CalendarTabState extends State<CalendarTab> {
     }
   }
 
-  // ==================== (d) 刪除標籤（永久刪除 / 全部相同名稱二次確認）====================
+  // ==================== (d) 刪除標籤（當天 / 永久刪除 / 全部相同名稱二次確認）====================
+  Future<void> _deleteSingleEntry(DayTagEntry entry) async {
+    setState(() {
+      _entries.removeWhere((e) => e.id == entry.id);
+    });
+    await StorageService.instance.saveTagEntries(_entries);
+    await NotificationService.instance.cancelNotification(entry.notificationId);
+  }
+
   Future<void> _confirmPermanentlyDeleteTag(DayTagEntry entry) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -1092,7 +1110,7 @@ class _CalendarTabState extends State<CalendarTab> {
               nameCtrl.clear();
               editingTagId = null;
               pickedColor = _presetTagColors.first;
-              setSheetState(() {});
+              if (ctx.mounted) Navigator.pop(ctx);
             }
 
             return SafeArea(
@@ -1118,10 +1136,6 @@ class _CalendarTabState extends State<CalendarTab> {
                             onPressed: () => Navigator.pop(ctx),
                           ),
                         ],
-                      ),
-                      const Text(
-                        '僅顯示目前已加入此日期的標籤，點擊刪除只會從本日移除，不會永久刪除常用標籤。',
-                        style: TextStyle(fontSize: 11.5, color: Color(0xFF9CA3AF)),
                       ),
                       const SizedBox(height: 8),
                       Builder(
