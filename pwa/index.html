@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#000000" />
   <link rel="manifest" href="manifest.json" />
-  <title>OLED 行事曆 &amp; S&amp;P 500</title>
+  <title>500 日曆</title>
   <style>
     :root {
       --bg: #000000;
@@ -170,9 +170,10 @@
   <header id="hdr-stk" class="hidden">
     <div class="month-nav">S&amp;P 500 看板</div>
     <div class="row">
-      <button onclick="openAlertModal()">🏆 提醒</button>
-      <button onclick="refreshRemoteStocks()">↻ 更新</button>
-      <button onclick="openUrlModal()">網址</button>
+      <button onclick="toggleSearchBar()" title="搜尋">🔍</button>
+      <button onclick="openAlertModal()">🔔</button>
+      <button onclick="refreshRemoteStocks(false)">↻</button>
+      <button onclick="openUrlModal()">🔗</button>
     </div>
   </header>
 
@@ -196,8 +197,11 @@
   <main id="tab-stk" class="hidden">
     <div id="leader-banner" class="stock-banner" onclick="openAlertModal()"></div>
     <div id="changes-banner" class="change-banner hidden" onclick="toggleFilter('changes')"></div>
-    <div class="search-wrap">
-      <input id="stock-search" class="input" placeholder="搜尋代號或公司名稱（例如 NVDA、Apple）" oninput="renderStocks()" />
+    <div id="search-wrap" class="search-wrap hidden">
+      <div class="row">
+        <input id="stock-search" class="input" placeholder="搜尋代號或公司名稱（例如 NVDA、Apple）" oninput="renderStocks()" />
+        <button onclick="toggleSearchBar(true)">✕</button>
+      </div>
     </div>
     <div class="sort-row">
       <span id="sort-symbol" class="pill" onclick="setSort('symbol')">依代號</span>
@@ -866,8 +870,21 @@
       openModal();
     }
     function saveRemoteUrl() { state.url = document.getElementById("remote-url-input").value.trim(); localStorage.setItem(STORE_KEYS.url, state.url); closeModal(); refreshRemoteStocks(); }
-    async function refreshRemoteStocks() {
-      if (!state.url) return openUrlModal();
+    function toggleSearchBar(forceClose) {
+      const wrap = document.getElementById("search-wrap");
+      const input = document.getElementById("stock-search");
+      const shouldHide = forceClose || !wrap.classList.contains("hidden");
+      if (shouldHide) {
+        wrap.classList.add("hidden");
+        input.value = "";
+        renderStocks();
+      } else {
+        wrap.classList.remove("hidden");
+        input.focus();
+      }
+    }
+    async function refreshRemoteStocks(silent) {
+      if (!state.url) return silent ? null : openUrlModal();
       try {
         const res = await fetch(state.url, { cache: "no-store" });
         if (!res.ok) throw new Error("HTTP " + res.status);
@@ -875,8 +892,11 @@
         if (!Array.isArray(data.stocks)) throw new Error("JSON 缺少 stocks 陣列");
         state.sp500 = data;
         saveJson(STORE_KEYS.cache, data);
+        localStorage.setItem("oled_sp500_last_sync_date_v1", dateKey(new Date()));
         renderStocks();
-      } catch (err) { alert("載入失敗：" + err.message); }
+      } catch (err) {
+        if (!silent) alert("載入失敗：" + err.message);
+      }
     }
     function openAlertModal() {
       const pKey = state.alert.period || "12m";
@@ -948,6 +968,9 @@
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
     renderCalendar();
     renderStocks();
+    if (localStorage.getItem("oled_sp500_last_sync_date_v1") !== dateKey(new Date())) {
+      refreshRemoteStocks(true);
+    }
   </script>
 </body>
 </html>

@@ -20,7 +20,7 @@ class OledCalendarSp500App extends StatelessWidget {
     const cardDark = Color(0xFF161616);
 
     return MaterialApp(
-      title: 'OLED 行事曆 & S&P 500',
+      title: '500 日曆',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         brightness: Brightness.dark,

@@ -1,6 +1,6 @@
 {
-  "name": "OLED 行事曆 & S&P 500",
-  "short_name": "OLED月曆",
+  "name": "500 日曆",
+  "short_name": "500 日曆",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#000000",

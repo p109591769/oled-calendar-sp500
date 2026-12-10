@@ -1,6 +1,6 @@
 {
-    "name": "oled_calendar_sp500",
-    "short_name": "oled_calendar_sp500",
+    "name": "500 日曆",
+    "short_name": "500 日曆",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

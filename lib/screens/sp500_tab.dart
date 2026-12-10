@@ -28,6 +28,7 @@ class _Sp500TabState extends State<Sp500Tab> {
   bool _sortDescending = true;
   _MaFilter _filter = _MaFilter.all;
   String _searchQuery = '';
+  bool _searchExpanded = false;
   bool _loading = true;
   bool _refreshing = false;
   String? _statusMessage;
@@ -44,11 +45,19 @@ class _Sp500TabState extends State<Sp500Tab> {
     super.dispose();
   }
 
+  String _todayKey() {
+    final now = DateTime.now();
+    return '${now.year.toString().padLeft(4, '0')}-'
+        '${now.month.toString().padLeft(2, '0')}-'
+        '${now.day.toString().padLeft(2, '0')}';
+  }
+
   Future<void> _initData() async {
     final snapshot = await Sp500Service.instance.loadInitialSnapshot();
     final pinned = await StorageService.instance.loadPinnedSymbols();
     final url = await StorageService.instance.loadSp500Url();
     final alertConfig = await StorageService.instance.loadStockAlertConfig();
+    final lastSyncDate = await StorageService.instance.loadLastSp500SyncDate();
 
     if (!mounted) return;
     setState(() {
@@ -63,17 +72,25 @@ class _Sp500TabState extends State<Sp500Tab> {
       await NotificationService.instance
           .scheduleDailyTopGainerAlert(alertConfig, snapshot);
     }
+
+    // Auto-sync silently in background once per day on app startup
+    if (lastSyncDate != _todayKey()) {
+      _refreshRemote(silent: true);
+    }
   }
 
-  Future<void> _refreshRemote() async {
+  Future<void> _refreshRemote({bool silent = false}) async {
     if (_refreshing) return;
-    setState(() {
-      _refreshing = true;
-      _statusMessage = null;
-    });
+    if (mounted) {
+      setState(() {
+        _refreshing = true;
+        if (!silent) _statusMessage = null;
+      });
+    }
 
     try {
       final latest = await Sp500Service.instance.fetchRemoteSnapshot(_remoteUrl);
+      await StorageService.instance.saveLastSp500SyncDate(_todayKey());
       if (!mounted) return;
       setState(() {
         _snapshot = latest;
@@ -95,7 +112,7 @@ class _Sp500TabState extends State<Sp500Tab> {
         }
       }
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || silent) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('更新失敗：$e')),
       );
@@ -746,11 +763,46 @@ class _Sp500TabState extends State<Sp500Tab> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'S&P 500 看板',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
+        title: _searchExpanded
+            ? TextField(
+                controller: _searchCtrl,
+                autofocus: true,
+                onChanged: (v) => setState(() => _searchQuery = v),
+                style: const TextStyle(fontSize: 15, color: Colors.white),
+                decoration: InputDecoration(
+                  hintText: '搜尋代號或公司名稱...',
+                  hintStyle: const TextStyle(color: Color(0xFF9CA3AF)),
+                  border: InputBorder.none,
+                  isDense: true,
+                  suffixIcon: IconButton(
+                    icon: const Icon(Icons.close, size: 18),
+                    tooltip: '關閉搜尋',
+                    onPressed: () {
+                      _searchCtrl.clear();
+                      setState(() {
+                        _searchQuery = '';
+                        _searchExpanded = false;
+                      });
+                    },
+                  ),
+                ),
+              )
+            : const Text(
+                'S&P 500 看板',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
         actions: [
+          if (!_searchExpanded)
+            IconButton(
+              icon: Icon(
+                Icons.search,
+                color: _searchQuery.isNotEmpty
+                    ? const Color(0xFF60A5FA)
+                    : null,
+              ),
+              tooltip: '搜尋股票',
+              onPressed: () => setState(() => _searchExpanded = true),
+            ),
           IconButton(
             icon: Icon(
               _alertConfig.enabled
@@ -883,40 +935,7 @@ class _Sp500TabState extends State<Sp500Tab> {
               ),
             ),
 
-          // Search Box
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: TextField(
-              controller: _searchCtrl,
-              onChanged: (v) => setState(() => _searchQuery = v),
-              decoration: InputDecoration(
-                isDense: true,
-                prefixIcon: const Icon(Icons.search, size: 20),
-                suffixIcon: _searchQuery.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear, size: 18),
-                        onPressed: () {
-                          _searchCtrl.clear();
-                          setState(() => _searchQuery = '');
-                        },
-                      )
-                    : null,
-                hintText: '搜尋代號或公司名稱（例如 NVDA、Apple）',
-                filled: true,
-                fillColor: const Color(0xFF121212),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: Color(0xFF262626)),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: Color(0xFF262626)),
-                ),
-              ),
-            ),
-          ),
-
-          const SizedBox(height: 8),
+          const SizedBox(height: 2),
 
           // Sort & Filter Controls
           SingleChildScrollView(

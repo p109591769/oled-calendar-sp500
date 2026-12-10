@@ -18,6 +18,7 @@ class StorageService {
   static const _keySp500Cache = 'sp500_cached_json_v1';
   static const _keyStockAlert = 'sp500_alert_config_v1';
   static const _keyLastChangesSig = 'sp500_last_changes_sig_v1';
+  static const _keyLastSp500SyncDate = 'sp500_last_sync_date_v1';
 
   static const String defaultSp500Url =
       'https://raw.githubusercontent.com/p109591769/oled-calendar-sp500/main/data/sp500.json';
@@ -178,6 +179,16 @@ class StorageService {
   Future<void> saveLastChangesSignature(String sig) async {
     final prefs = await _prefs;
     await prefs.setString(_keyLastChangesSig, sig);
+  }
+
+  Future<String?> loadLastSp500SyncDate() async {
+    final prefs = await _prefs;
+    return prefs.getString(_keyLastSp500SyncDate);
+  }
+
+  Future<void> saveLastSp500SyncDate(String dateKey) async {
+    final prefs = await _prefs;
+    await prefs.setString(_keyLastSp500SyncDate, dateKey);
   }
 
   Future<String> exportFullBackupJson() async {
