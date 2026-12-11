@@ -1,7 +1,7 @@
 name: oled_calendar_sp500
 description: OLED Dark Mode Calendar with Quick Tags, Local Notifications, and S&P 500 Dashboard.
 publish_to: "none"
-version: 1.0.0+1
+version: 1.0.7+8
 
 environment:
   sdk: ">=3.4.0 <4.0.0"

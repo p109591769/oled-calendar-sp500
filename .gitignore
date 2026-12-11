@@ -17,6 +17,7 @@ android/gradle/wrapper/gradle-wrapper.jar
 *.iml
 *.jks
 *.keystore
+android/key.properties
 
 # IDE & OS
 .idea/

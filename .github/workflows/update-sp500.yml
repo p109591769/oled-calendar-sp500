@@ -2,8 +2,10 @@ name: Update S&P 500 JSON
 
 on:
   schedule:
-    # US market closes 16:00 ET (20:00 UTC EDT / 21:00 UTC EST). Run at 21:35 UTC Tue-Sat (Mon-Fri ET close).
-    - cron: "35 21 * * 2-6"
+    # US market closes 16:00 ET (20:00 UTC EDT / 21:00 UTC EST) on Mon-Fri (1-5 UTC).
+    # Run at 22:17 UTC (06:17 HK/TW Tue-Sat) + backup at 23:47 UTC (07:47 HK/TW Tue-Sat).
+    - cron: "17 22 * * 1-5"
+    - cron: "47 23 * * 1-5"
   push:
     branches: [ main, master ]
     paths:

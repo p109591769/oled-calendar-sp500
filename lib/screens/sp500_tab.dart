@@ -4,6 +4,7 @@ import '../models/stock_models.dart';
 import '../services/notification_service.dart';
 import '../services/sp500_service.dart';
 import '../services/storage_service.dart';
+import '../widgets/center_toast.dart';
 import '../widgets/wheel_time_picker.dart';
 
 enum _MaFilter { all, pinnedOnly, aboveMa520, belowMa520, changesOnly }
@@ -46,11 +47,13 @@ class _Sp500TabState extends State<Sp500Tab> {
     super.dispose();
   }
 
-  String _todayKey() {
-    final now = DateTime.now();
-    return '${now.year.toString().padLeft(4, '0')}-'
-        '${now.month.toString().padLeft(2, '0')}-'
-        '${now.day.toString().padLeft(2, '0')}';
+  /// Market sync cycle key shifted by -7 hours so opening the app after midnight
+  /// (before US market close at ~05:00-06:30 HK/TW) does not block auto-sync after 07:00.
+  String _marketCycleKey() {
+    final shifted = DateTime.now().subtract(const Duration(hours: 7));
+    return '${shifted.year.toString().padLeft(4, '0')}-'
+        '${shifted.month.toString().padLeft(2, '0')}-'
+        '${shifted.day.toString().padLeft(2, '0')}';
   }
 
   Future<void> _initData() async {
@@ -74,14 +77,16 @@ class _Sp500TabState extends State<Sp500Tab> {
           .scheduleDailyTopGainerAlert(alertConfig, snapshot);
     }
 
-    // Auto-sync silently in background once per day on app startup
-    if (lastSyncDate != _todayKey()) {
+    // Auto-sync silently in background once per market cycle (resets daily at 07:00 local time)
+    if (lastSyncDate != _marketCycleKey()) {
       _refreshRemote(silent: true);
     }
   }
 
   Future<void> _refreshRemote({bool silent = false}) async {
     if (_refreshing) return;
+    final prevMarketDate = _snapshot?.marketDate;
+    final prevUpdatedAt = _snapshot?.updatedAt;
     if (mounted) {
       setState(() {
         _refreshing = true;
@@ -91,12 +96,22 @@ class _Sp500TabState extends State<Sp500Tab> {
 
     try {
       final latest = await Sp500Service.instance.fetchRemoteSnapshot(_remoteUrl);
-      await StorageService.instance.saveLastSp500SyncDate(_todayKey());
+      await StorageService.instance.saveLastSp500SyncDate(_marketCycleKey());
       if (!mounted) return;
+      final hasNewerData = latest.marketDate != prevMarketDate ||
+          latest.updatedAt != prevUpdatedAt;
       setState(() {
         _snapshot = latest;
-        _statusMessage = '已更新 ${latest.stocks.length} 檔';
+        _statusMessage = '已同步 ${latest.stocks.length} 檔';
       });
+      if (!silent) {
+        showCenterToast(
+          context,
+          hasNewerData
+              ? '已更新至收盤日 ${latest.marketDate}（共 ${latest.stocks.length} 檔）'
+              : '已是最新雲端資料（收盤日 ${latest.marketDate}）',
+        );
+      }
       if (_alertConfig.enabled) {
         await NotificationService.instance
             .scheduleDailyTopGainerAlert(_alertConfig, latest);
@@ -114,9 +129,7 @@ class _Sp500TabState extends State<Sp500Tab> {
       }
     } catch (e) {
       if (!mounted || silent) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('更新失敗：$e')),
-      );
+      showCenterToast(context, '更新失敗：$e');
     } finally {
       if (mounted) setState(() => _refreshing = false);
     }
@@ -631,14 +644,11 @@ class _Sp500TabState extends State<Sp500Tab> {
                                 );
                                 if (ctx.mounted) Navigator.pop(ctx);
                                 if (mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        draft.enabled
-                                            ? '已設定 ${draft.scheduleSummary} $timeStr 提醒「${draft.period.label}」漲幅最高股票'
-                                            : '已關閉漲幅定時提醒',
-                                      ),
-                                    ),
+                                  showCenterToast(
+                                    context,
+                                    draft.enabled
+                                        ? '已設定 ${draft.scheduleSummary} $timeStr 提醒「${draft.period.label}」漲幅最高股票'
+                                        : '已關閉漲幅定時提醒',
                                   );
                                 }
                               },
@@ -1006,6 +1016,7 @@ class _Sp500TabState extends State<Sp500Tab> {
               onRefresh: _refreshRemote,
               child: stocks.isEmpty
                   ? ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
                       children: const [
                         SizedBox(height: 80),
                         Center(
@@ -1017,6 +1028,7 @@ class _Sp500TabState extends State<Sp500Tab> {
                       ],
                     )
                   : ListView.separated(
+                      physics: const AlwaysScrollableScrollPhysics(),
                       padding: const EdgeInsets.fromLTRB(12, 4, 12, 20),
                       itemCount: stocks.length,
                       separatorBuilder: (_, __) => const SizedBox(height: 6),

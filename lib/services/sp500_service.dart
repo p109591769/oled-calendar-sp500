@@ -37,8 +37,22 @@ class Sp500Service {
       throw Exception('網址格式不正確：$trimmed');
     }
 
+    // Cache-busting query param to bypass GitHub Raw CDN / HTTP client stale cache
+    final bustUri = uri.replace(
+      queryParameters: {
+        ...uri.queryParameters,
+        '_ts': DateTime.now().millisecondsSinceEpoch.toString(),
+      },
+    );
+
     final response = await http
-        .get(uri, headers: {'Accept': 'application/json'})
+        .get(
+          bustUri,
+          headers: const {
+            'Accept': 'application/json',
+            'Cache-Control': 'no-cache, no-store',
+          },
+        )
         .timeout(const Duration(seconds: 15));
 
     if (response.statusCode != 200) {

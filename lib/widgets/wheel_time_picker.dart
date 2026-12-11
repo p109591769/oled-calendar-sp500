@@ -31,7 +31,7 @@ Future<WheelTimeResult?> showWheelTimePicker(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    backgroundColor: const Color(0xFF101010),
+    backgroundColor: const Color(0xFF0A0A0A),
     builder: (ctx) {
       return StatefulBuilder(
         builder: (ctx, setSheetState) {
@@ -39,7 +39,7 @@ Future<WheelTimeResult?> showWheelTimePicker(
           return SafeArea(
             top: false,
             child: Padding(
-              padding: EdgeInsets.fromLTRB(16, 14, 16, 20 + navPad),
+              padding: EdgeInsets.fromLTRB(20, 16, 20, 24 + navPad),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -49,14 +49,17 @@ Future<WheelTimeResult?> showWheelTimePicker(
                         onPressed: () => Navigator.pop(ctx),
                         child: const Text(
                           '取消',
-                          style: TextStyle(color: Color(0xFF9CA3AF)),
+                          style: TextStyle(
+                            fontSize: 16,
+                            color: Color(0xFF9CA3AF),
+                          ),
                         ),
                       ),
                       const Spacer(),
                       const Text(
                         '選擇提醒時間',
                         style: TextStyle(
-                          fontSize: 16,
+                          fontSize: 17,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
@@ -73,6 +76,7 @@ Future<WheelTimeResult?> showWheelTimePicker(
                         child: const Text(
                           '確定',
                           style: TextStyle(
+                            fontSize: 16,
                             color: Color(0xFF60A5FA),
                             fontWeight: FontWeight.bold,
                           ),
@@ -81,19 +85,20 @@ Future<WheelTimeResult?> showWheelTimePicker(
                     ],
                   ),
                   if (showDayOffsetToggle) ...[
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 10),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         ChoiceChip(
-                          label: const Text('當天'),
+                          label: const Text('當天', style: TextStyle(fontSize: 15)),
                           selected: selectedDayOffset == 0,
                           onSelected: (_) =>
                               setSheetState(() => selectedDayOffset = 0),
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: 14),
                         ChoiceChip(
-                          label: const Text('前一天'),
+                          label:
+                              const Text('前一天', style: TextStyle(fontSize: 15)),
                           selected: selectedDayOffset == -1,
                           onSelected: (_) =>
                               setSheetState(() => selectedDayOffset = -1),
@@ -101,25 +106,19 @@ Future<WheelTimeResult?> showWheelTimePicker(
                       ],
                     ),
                   ],
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 14),
                   SizedBox(
-                    height: 190,
+                    height: 270,
                     child: Row(
                       children: [
                         Expanded(
                           child: CupertinoPicker(
                             scrollController: hourCtrl,
-                            itemExtent: 46,
+                            itemExtent: 84,
+                            diameterRatio: 1.35,
+                            squeeze: 0.95,
                             looping: true,
-                            selectionOverlay: Container(
-                              decoration: const BoxDecoration(
-                                border: Border.symmetric(
-                                  horizontal: BorderSide(
-                                    color: Color(0xFF2A2A2A),
-                                  ),
-                                ),
-                              ),
-                            ),
+                            selectionOverlay: const SizedBox.shrink(),
                             onSelectedItemChanged: (idx) =>
                                 setSheetState(() => selectedHour = idx),
                             children: List.generate(24, (h) {
@@ -128,41 +127,38 @@ Future<WheelTimeResult?> showWheelTimePicker(
                                 child: Text(
                                   h.toString().padLeft(2, '0'),
                                   style: TextStyle(
-                                    fontSize: active ? 28 : 22,
+                                    fontSize: active ? 48 : 36,
                                     fontWeight: active
-                                        ? FontWeight.bold
+                                        ? FontWeight.w700
                                         : FontWeight.w500,
                                     color: active
                                         ? Colors.white
-                                        : const Color(0xFF6B7280),
+                                        : const Color(0xFF4B5563),
                                   ),
                                 ),
                               );
                             }),
                           ),
                         ),
-                        const Text(
-                          ':',
-                          style: TextStyle(
-                            fontSize: 28,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF6B7280),
+                        const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 6),
+                          child: Text(
+                            ':',
+                            style: TextStyle(
+                              fontSize: 44,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                            ),
                           ),
                         ),
                         Expanded(
                           child: CupertinoPicker(
                             scrollController: minCtrl,
-                            itemExtent: 46,
+                            itemExtent: 84,
+                            diameterRatio: 1.35,
+                            squeeze: 0.95,
                             looping: true,
-                            selectionOverlay: Container(
-                              decoration: const BoxDecoration(
-                                border: Border.symmetric(
-                                  horizontal: BorderSide(
-                                    color: Color(0xFF2A2A2A),
-                                  ),
-                                ),
-                              ),
-                            ),
+                            selectionOverlay: const SizedBox.shrink(),
                             onSelectedItemChanged: (idx) =>
                                 setSheetState(() => selectedMinute = idx),
                             children: List.generate(60, (m) {
@@ -171,13 +167,13 @@ Future<WheelTimeResult?> showWheelTimePicker(
                                 child: Text(
                                   m.toString().padLeft(2, '0'),
                                   style: TextStyle(
-                                    fontSize: active ? 28 : 22,
+                                    fontSize: active ? 48 : 36,
                                     fontWeight: active
-                                        ? FontWeight.bold
+                                        ? FontWeight.w700
                                         : FontWeight.w500,
                                     color: active
-                                        ? const Color(0xFFA78BFA)
-                                        : const Color(0xFF6B7280),
+                                        ? Colors.white
+                                        : const Color(0xFF4B5563),
                                   ),
                                 ),
                               );

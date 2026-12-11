@@ -2,11 +2,13 @@ class QuickTag {
   final String id;
   final String name;
   final int colorValue;
+  final int lastActiveAt;
 
   const QuickTag({
     required this.id,
     required this.name,
     required this.colorValue,
+    this.lastActiveAt = 0,
   });
 
   factory QuickTag.fromJson(Map<String, dynamic> json) {
@@ -14,6 +16,7 @@ class QuickTag {
       id: json['id'] as String,
       name: json['name'] as String,
       colorValue: json['colorValue'] as int,
+      lastActiveAt: (json['lastActiveAt'] as int?) ?? 0,
     );
   }
 
@@ -21,13 +24,20 @@ class QuickTag {
         'id': id,
         'name': name,
         'colorValue': colorValue,
+        'lastActiveAt': lastActiveAt,
       };
 
-  QuickTag copyWith({String? id, String? name, int? colorValue}) {
+  QuickTag copyWith({
+    String? id,
+    String? name,
+    int? colorValue,
+    int? lastActiveAt,
+  }) {
     return QuickTag(
       id: id ?? this.id,
       name: name ?? this.name,
       colorValue: colorValue ?? this.colorValue,
+      lastActiveAt: lastActiveAt ?? this.lastActiveAt,
     );
   }
 }

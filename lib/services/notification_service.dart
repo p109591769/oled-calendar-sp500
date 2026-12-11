@@ -326,6 +326,8 @@ class NotificationService {
       case 0xFF10B981:
       case 0xFF65A30D:
         return '🟢';
+      case 0xFFEAB308:
+        return '🟡';
       case 0xFFD97706:
       case 0xFFEA580C:
         return '🟠';

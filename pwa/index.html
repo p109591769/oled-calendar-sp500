@@ -72,7 +72,10 @@
       background: #0a0a0a; border-top: 1px solid #1f1f1f; padding: 7px 12px 9px;
       flex-shrink: 0;
     }
-    .tag-row { display: flex; gap: 8px; overflow-x: auto; padding-top: 6px; }
+    .tag-row {
+      display: flex; flex-wrap: wrap; align-content: flex-start;
+      gap: 8px; height: 76px; overflow-y: auto; margin-top: 6px;
+    }
     .tag-chip {
       border-radius: 999px; padding: 6px 12px; font-size: 12.5px; font-weight: 600;
       color: #fff; white-space: nowrap; border: 1px solid rgba(255,255,255,0.18); opacity: 0.45; cursor: pointer;
@@ -133,13 +136,16 @@
 
     /* Modal */
     .modal-backdrop {
-      position: fixed; inset: 0; background: rgba(0,0,0,0.78);
+      position: fixed; inset: 0; background: rgba(0,0,0,0.72);
       display: flex; align-items: flex-end; justify-content: center; z-index: 50;
     }
     .modal {
       width: 100%; max-width: 560px; max-height: 88vh; overflow-y: auto;
       background: #121212; border-top: 1px solid #2b2b2b; border-radius: 18px 18px 0 0;
       padding: 16px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .modal-backdrop.sheet-fixed .modal {
+      height: 350px;
     }
     .row { display: flex; gap: 8px; align-items: center; }
     .wrap { flex-wrap: wrap; }
@@ -152,6 +158,16 @@
       background: #1b1b1b; border: 1px solid #2b2b2b; cursor: pointer;
     }
     .mini-day.picked { border-color: #fff; font-weight: 700; }
+    .center-toast {
+      position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(0.95);
+      max-width: min(300px, 84vw); padding: 12px 20px; border-radius: 18px;
+      background: rgba(28, 28, 34, 0.92); color: #f3f4f6; border: 1px solid #353542;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6); font-size: 14px; font-weight: 500;
+      text-align: center; line-height: 1.35; pointer-events: none; z-index: 90;
+      opacity: 0; transition: opacity 0.18s ease-out, transform 0.18s ease-out;
+    }
+    .center-toast.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    .center-toast.fading { opacity: 0; transition: opacity 0.95s cubic-bezier(0.22, 1, 0.36, 1); }
   </style>
 </head>
 <body>
@@ -223,6 +239,7 @@
   <div id="modal-root" class="modal-backdrop hidden" onclick="if(event.target===this) closeModal()">
     <div id="modal-body" class="modal"></div>
   </div>
+  <div id="center-toast" class="center-toast"></div>
 
   <script>
     const SEED_SP500 = {
@@ -306,6 +323,34 @@
       });
       saveJson(STORE_KEYS.entries, state.entries);
       localStorage.removeItem(STORE_KEYS.dayTags);
+    })();
+
+    function promoteTag(tagId, name) {
+      const idx = state.tags.findIndex((t) => (tagId && t.id === tagId) || (name && t.name === name));
+      if (idx < 0) return;
+      const [moved] = state.tags.splice(idx, 1);
+      moved.lastActiveAt = Date.now();
+      state.tags.unshift(moved);
+      saveJson(STORE_KEYS.tags, state.tags);
+    }
+
+    (function migrateTagRecency() {
+      if (!state.tags.length || state.tags.some((t) => t.lastActiveAt)) return;
+      if (!state.entries.length) return;
+      const ordered = [];
+      const seen = new Set();
+      let ts = Date.now();
+      for (let i = state.entries.length - 1; i >= 0; i--) {
+        const ev = state.entries[i];
+        const m = state.tags.find((t) => !seen.has(t.id) && (t.id === ev.tagId || t.name === ev.title));
+        if (m) {
+          seen.add(m.id);
+          ordered.push({ ...m, lastActiveAt: ts-- });
+        }
+      }
+      state.tags.forEach((t) => { if (!seen.has(t.id)) ordered.push(t); });
+      state.tags = ordered;
+      saveJson(STORE_KEYS.tags, state.tags);
     })();
 
     const pad = (n) => String(n).padStart(2, "0");
@@ -409,11 +454,22 @@
         chip.style.background = tag.color;
         chip.textContent = tag.name;
         chip.onclick = () => {
+          const tpl = [...state.entries].reverse().find((e) => e.tagId === tag.id || e.title === tag.name);
+          let remAt = null;
+          if (tpl && tpl.reminderEnabled && tpl.reminderAt) {
+            const base = new Date(tpl.dateKey + "T00:00:00");
+            const cur = new Date(selKey + "T00:00:00");
+            const diffDays = Math.round((cur - base) / 86400000);
+            const r = new Date(tpl.reminderAt);
+            r.setDate(r.getDate() + diffDays);
+            remAt = `${dateKey(r)}T${pad(r.getHours())}:${pad(r.getMinutes())}`;
+          }
           state.entries.push({
             id: `ev_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-            dateKey: selKey, title: tag.name, note: "", tagId: tag.id, color: tag.color,
-            reminderEnabled: false, reminderAt: null, fired: false
+            dateKey: selKey, title: tag.name, note: tpl?.note || "", tagId: tag.id, color: tag.color,
+            reminderEnabled: tpl?.reminderEnabled || false, reminderAt: remAt, fired: false
           });
+          promoteTag(tag.id, tag.name);
           saveJson(STORE_KEYS.entries, state.entries);
           renderCalendar();
         };
@@ -421,19 +477,27 @@
       });
     }
 
-    function openTagActionMenu(entryId) {
+    let returnToTagManager = false;
+    function openTagActionMenu(entryId, fromManager) {
       const ev = state.entries.find((e) => e.id === entryId);
       if (!ev) return;
+      returnToTagManager = !!fromManager;
       const sameCount = state.entries.filter((e) => e.title === ev.title).length;
+      let remLabel = "";
+      if (ev.reminderEnabled && ev.reminderAt) {
+        const [dPart, tPart] = ev.reminderAt.split("T");
+        const [, mm, dd] = (dPart || "").split("-");
+        remLabel = `⏰ ${Number(mm)}/${Number(dd)} ${tPart || ""}`;
+      }
       document.getElementById("modal-body").innerHTML = `
         <div class="row between">
-          <div class="row">
-            <span class="badge" style="background:${ev.color || "#1E3A8A"};font-size:13px;padding:4px 10px">${escapeHtml(ev.title)}</span>
-            <span style="font-size:12px;color:#9ca3af">${ev.dateKey}${ev.reminderEnabled && ev.reminderAt ? " · ⏰ " + ev.reminderAt.replace("T", " ") : ""}</span>
+          <div class="row" style="gap:10px;min-width:0;flex:1">
+            <span class="badge" style="background:${ev.color || "#1E3A8A"};font-size:15px;padding:5px 10px">${escapeHtml(ev.title)}</span>
+            ${remLabel ? `<span style="font-size:17px;font-weight:600;color:#f3f4f6;white-space:nowrap">${remLabel}</span>` : ""}
           </div>
           <button onclick="closeModal()">✕</button>
         </div>
-        ${ev.note ? `<div style="font-size:12px;color:#d1d5db">備註：${escapeHtml(ev.note)}</div>` : ""}
+        ${ev.note ? `<div style="font-size:16px;font-weight:500;color:#e5e7eb;padding:4px 0">備註：${escapeHtml(ev.note)}</div>` : ""}
         <button onclick="openTagEntryEditor('${ev.id}')">✏️ 編輯標籤</button>
         <button onclick="openMultiCopyModal('${ev.id}')">📋 複製標籤（單日 / 多選）</button>
         <button onclick="openRecurringCopyModal('${ev.id}')">🗓 複製至固定月份</button>
@@ -442,23 +506,32 @@
         <button class="danger" onclick="confirmPermanentlyDeleteTag('${ev.id}')">🗑 永久刪除此標籤</button>
         <button class="danger" onclick="confirmDeleteAllSameTitle('${ev.id}', ${sameCount})">🧹 刪除全部相同名稱的標籤（共 ${sameCount} 筆）</button>
       `;
-      openModal();
+      openModal(false);
     }
 
     function openTagEntryEditor(editId) {
       const existing = editId ? state.entries.find((e) => e.id === editId) : null;
       const key = existing ? existing.dateKey : dateKey(state.selected);
       const defaultRem = existing?.reminderAt || `${key}T07:30`;
-      const colors = ["#2563EB", "#1E3A8A", "#0891B2", "#10B981", "#65A30D", "#D97706", "#EA580C", "#EF4444", "#EC4899", "#9333EA", "#4F46E5", "#4B5563"];
+      const colors = ["#1E3A8A", "#0891B2", "#10B981", "#65A30D", "#EAB308", "#D97706", "#EA580C", "#EF4444", "#EC4899", "#9333EA", "#4F46E5", "#4B5563"];
       const pickedColor = existing?.color || colors[0];
+      const dayEntries = state.entries.filter((e) => e.dateKey === key);
+      const orderedTags = [];
+      const seenIds = new Set();
+      dayEntries.forEach((e) => {
+        const m = state.tags.find((t) => !seenIds.has(t.id) && (t.id === e.tagId || t.name === e.title));
+        if (m) { seenIds.add(m.id); orderedTags.push(m); }
+      });
+      state.tags.forEach((t) => { if (!seenIds.has(t.id)) orderedTags.push(t); });
+
       document.getElementById("modal-body").innerHTML = `
         <div class="row between"><strong>${existing ? "編輯標籤" : "添加標籤"} · ${key}</strong><button onclick="closeModal()">✕</button></div>
-        <label>選擇快速標籤</label>
-        <div class="row wrap">
-          ${state.tags.map((t) => `<span class="tag-chip active" style="background:${t.color}" onclick="applyPreset('${escapeHtml(t.name)}','${t.color}','${t.id}')">${escapeHtml(t.name)}</span>`).join("")}
+        <label>選擇快速標籤或自行輸入標題：</label>
+        <div class="row wrap" style="max-height:76px;overflow-y:auto;align-content:flex-start">
+          ${orderedTags.map((t) => `<span class="tag-chip active" style="background:${t.color}" onclick="applyPreset('${escapeHtml(t.name)}','${t.color}','${t.id}')">${escapeHtml(t.name)}</span>`).join("")}
         </div>
         <label>標籤標題</label>
-        <input id="ev-title" class="input" value="${escapeHtml(existing?.title || "")}" placeholder="例如：TS、國際警衛、眾安" />
+        <input id="ev-title" class="input" value="${escapeHtml(existing?.title || "")}" placeholder="例如：聚會、通知1、備註2" />
         <input id="ev-tag-id" type="hidden" value="${escapeHtml(existing?.tagId || "")}" />
         <input id="ev-color" type="hidden" value="${pickedColor}" />
         <div id="ev-color-row" class="row wrap">
@@ -466,17 +539,18 @@
         </div>
         <label>備註</label>
         <textarea id="ev-note" class="input">${escapeHtml(existing?.note || "")}</textarea>
-        <label class="row"><input type="checkbox" id="ev-rem-on" ${existing?.reminderEnabled ? "checked" : ""} /> 開啟本地通知提醒</label>
-        <div class="row">
-          <button type="button" onclick="setRemPreset(0, '07:30')">當天 07:30</button>
-          <button type="button" onclick="setRemPreset(-1, '21:00')">前一天 21:00</button>
-        </div>
-        <div class="row">
-          <select id="ev-rem-offset" class="input" style="width:105px">
-            <option value="0" ${existing?.reminderAt && existing.reminderAt.slice(0,10) < key ? "" : "selected"}>當天</option>
-            <option value="-1" ${existing?.reminderAt && existing.reminderAt.slice(0,10) < key ? "selected" : ""}>前一天</option>
-          </select>
-          <input id="ev-rem-time" type="time" class="input" style="flex:1" value="${defaultRem.slice(11,16) || "07:30"}" />
+        <div style="background:#181818;border:1px solid #262626;border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px">
+          <label class="row between" style="font-size:15px;color:#fff;font-weight:600;cursor:pointer">
+            <span>開啟本地通知提醒</span>
+            <input type="checkbox" id="ev-rem-on" ${existing?.reminderEnabled ? "checked" : ""} onchange="if(this.checked) document.getElementById('ev-rem-time').focus()" />
+          </label>
+          <div class="row">
+            <select id="ev-rem-offset" class="input" style="width:105px;font-size:16px">
+              <option value="0" ${existing?.reminderAt && existing.reminderAt.slice(0,10) < key ? "" : "selected"}>當天</option>
+              <option value="-1" ${existing?.reminderAt && existing.reminderAt.slice(0,10) < key ? "selected" : ""}>前一天</option>
+            </select>
+            <input id="ev-rem-time" type="time" class="input" style="flex:1;font-size:18px;font-weight:700;color:#60a5fa" value="${defaultRem.slice(11,16) || "07:30"}" onchange="document.getElementById('ev-rem-on').checked=true" />
+          </div>
         </div>
         <button class="primary" onclick="saveTagEntry('${key}', '${existing?.id || ""}')">儲存標籤</button>
       `;
@@ -506,7 +580,7 @@
       const origTitle = existing ? existing.title : null;
       const origTagId = existing ? existing.tagId : null;
       const title = document.getElementById("ev-title").value.trim();
-      if (!title) return alert("請輸入或選擇標籤標題");
+      if (!title) return showCenterToast("請輸入或選擇標籤標題");
       const note = document.getElementById("ev-note").value.trim();
       const color = document.getElementById("ev-color").value || "#2563EB";
       const tagId = document.getElementById("ev-tag-id").value || null;
@@ -526,11 +600,13 @@
       let finalTagId = tagId;
       const pIdx = state.tags.findIndex((t) => (origTagId && t.id === origTagId) || (origTitle && t.name === origTitle) || t.name === title);
       if (pIdx >= 0) {
-        state.tags[pIdx] = { ...state.tags[pIdx], name: title, color };
-        finalTagId = state.tags[pIdx].id;
+        const [updated] = state.tags.splice(pIdx, 1);
+        const promoted = { ...updated, name: title, color, lastActiveAt: Date.now() };
+        state.tags.unshift(promoted);
+        finalTagId = promoted.id;
       } else {
-        const newTag = { id: "tag_" + Date.now(), name: title, color };
-        state.tags.push(newTag);
+        const newTag = { id: "tag_" + Date.now(), name: title, color, lastActiveAt: Date.now() };
+        state.tags.unshift(newTag);
         finalTagId = newTag.id;
       }
       saveJson(STORE_KEYS.tags, state.tags);
@@ -671,6 +747,7 @@
           reminderEnabled: false, reminderAt: null, fired: false
         });
       });
+      promoteTag(src.tagId, src.title);
       saveJson(STORE_KEYS.entries, state.entries);
     }
 
@@ -701,40 +778,38 @@
       renderCalendar();
     }
 
-    let tagFormColor = "#2563EB";
     function openTagManager() {
-      const colors = ["#2563EB", "#1E3A8A", "#0891B2", "#10B981", "#65A30D", "#D97706", "#EA580C", "#EF4444", "#EC4899", "#9333EA", "#4F46E5", "#4B5563"];
+      returnToTagManager = false;
       const selKey = dateKey(state.selected);
       const dayLabel = `${state.selected.getMonth() + 1}/${state.selected.getDate()}`;
       const dayEntries = state.entries.filter((e) => e.dateKey === selKey);
       document.getElementById("modal-body").innerHTML = `
-        <div class="row between"><strong>管理標籤（${dayLabel}）</strong><button onclick="closeModal()">✕</button></div>
-        <div>
-          ${dayEntries.length ? dayEntries.map((ev) => `
-            <div class="row between" style="padding:6px 0">
-              <span class="tag-chip active" style="background:${ev.color || "#2563EB"}">${escapeHtml(ev.title)}</span>
-              <button class="danger" onclick="removeEntryFromSelectedDay('${ev.id}')">從 ${dayLabel} 移除</button>
-            </div>
-          `).join("") : `<div style="font-size:13px;color:#6b7280;text-align:center;padding:12px 0">${dayLabel} 目前沒有標籤</div>`}
+        <div class="row between"><strong>管理標籤（${dayLabel}）</strong><button onclick="closeModal(true)">✕</button></div>
+        <div style="flex:1;overflow-y:auto">
+          ${dayEntries.length ? dayEntries.map((ev) => {
+            let remText = "";
+            if (ev.reminderEnabled && ev.reminderAt) {
+              const [dPart, tPart] = ev.reminderAt.split("T");
+              remText = (dPart < ev.dateKey ? "⏰ 前一天 " : "⏰ ") + (tPart || "");
+            }
+            const noteText = (ev.note || "").trim();
+            return `
+              <div class="row between" style="padding:8px 10px;margin-bottom:8px;background:#181818;border:1px solid ${ev.color || "#1E3A8A"};border-radius:10px">
+                <div class="row" style="flex:1;min-width:0;cursor:pointer" onclick="openTagActionMenu('${ev.id}', true)">
+                  <span style="width:14px;height:14px;border-radius:50%;background:${ev.color || "#1E3A8A"};flex-shrink:0"></span>
+                  <strong style="font-size:14px;white-space:nowrap">${escapeHtml(ev.title)}</strong>
+                  <div style="flex:1;min-width:0;font-size:14px;display:flex;flex-direction:column;gap:2px">
+                    ${remText ? `<span style="color:#fbbf24;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${remText}</span>` : ""}
+                    ${noteText ? `<span style="color:#d1d5db;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(noteText)}</span>` : ""}
+                  </div>
+                </div>
+                <button class="danger" style="padding:4px 8px" onclick="removeEntryFromSelectedDay('${ev.id}')">🗑</button>
+              </div>
+            `;
+          }).join("") : `<div style="font-size:14px;color:#6b7280;text-align:center;padding:24px 0">${dayLabel} 目前沒有標籤</div>`}
         </div>
-        <hr style="border-color:#222;width:100%" />
-        <label>新增標籤名稱</label>
-        <input id="new-tag-name" class="input" placeholder="例如：TS、休假、夜班" />
-        <label>選擇顏色</label>
-        <div class="row wrap">
-          ${colors.map((c) => `<button type="button" style="background:${c};width:30px;height:30px;border-radius:50%;color:#fff;font-weight:700;border:${c===tagFormColor?'2.5px solid #fff':'1px solid rgba(255,255,255,0.2)'};box-shadow:${c===tagFormColor?'0 0 0 2px rgba(255,255,255,0.45)':'none'}" onclick="tagFormColor='${c}';openTagManager()">${c===tagFormColor?'✓':''}</button>`).join("")}
-        </div>
-        <button class="primary" onclick="addTag()">新增標籤</button>
       `;
-      openModal();
-    }
-    function addTag() {
-      const name = document.getElementById("new-tag-name").value.trim();
-      if (!name) return alert("請先輸入標籤名稱");
-      state.tags.push({ id: "tag_" + Date.now(), name, color: tagFormColor });
-      saveJson(STORE_KEYS.tags, state.tags);
-      openTagManager();
-      renderCalendar();
+      openModal(true);
     }
     function removeEntryFromSelectedDay(entryId) {
       state.entries = state.entries.filter((e) => e.id !== entryId);
@@ -788,9 +863,9 @@
         closeModal();
         renderCalendar();
         renderStocks();
-        alert("備份還原成功！");
+        showCenterToast("備份還原成功！");
       } catch (err) {
-        alert("JSON 格式錯誤：" + err.message);
+        showCenterToast("JSON 格式錯誤：" + err.message);
       }
     }
 
@@ -911,19 +986,30 @@
         input.focus();
       }
     }
+    function marketCycleKey() {
+      const shifted = new Date(Date.now() - 7 * 3600 * 1000);
+      return dateKey(shifted);
+    }
     async function refreshRemoteStocks(silent) {
       if (!state.url) return silent ? null : openUrlModal();
+      const prevDate = state.sp500?.market_date;
+      const prevUpdated = state.sp500?.updated_at;
       try {
-        const res = await fetch(state.url, { cache: "no-store" });
+        const sep = state.url.includes("?") ? "&" : "?";
+        const res = await fetch(`${state.url}${sep}_ts=${Date.now()}`, { cache: "no-store" });
         if (!res.ok) throw new Error("HTTP " + res.status);
         const data = await res.json();
         if (!Array.isArray(data.stocks)) throw new Error("JSON 缺少 stocks 陣列");
         state.sp500 = data;
         saveJson(STORE_KEYS.cache, data);
-        localStorage.setItem("oled_sp500_last_sync_date_v1", dateKey(new Date()));
+        localStorage.setItem("oled_sp500_last_sync_date_v1", marketCycleKey());
         renderStocks();
+        if (!silent) {
+          const isNewer = data.market_date !== prevDate || data.updated_at !== prevUpdated;
+          showCenterToast(isNewer ? `已更新至收盤日 ${data.market_date}（共 ${data.stocks.length} 檔）` : `已是最新雲端資料（收盤日 ${data.market_date}）`);
+        }
       } catch (err) {
-        if (!silent) alert("載入失敗：" + err.message);
+        if (!silent) showCenterToast("載入失敗：" + err.message);
       }
     }
     function openAlertModal() {
@@ -969,13 +1055,46 @@
       const leader = getTopGainer(pKey);
       const msg = leader ? `${leader.symbol} (${leader.name}) ${fmtPct(leader[PERIOD_META[pKey].field])}` : "無資料";
       if ("Notification" in window && Notification.permission === "granted") new Notification(`🏆 ${PERIOD_META[pKey].label}漲幅最高`, { body: msg });
-      else alert(msg);
+      else showCenterToast(msg);
+    }
+
+    let toastTimerHold = null;
+    let toastTimerHide = null;
+    function showCenterToast(message) {
+      const el = document.getElementById("center-toast");
+      if (!el) return;
+      clearTimeout(toastTimerHold);
+      clearTimeout(toastTimerHide);
+      el.classList.remove("show", "fading");
+      el.textContent = message;
+      void el.offsetWidth;
+      el.classList.add("show");
+      toastTimerHold = setTimeout(() => {
+        el.classList.add("fading");
+        toastTimerHide = setTimeout(() => {
+          el.classList.remove("show", "fading");
+        }, 980);
+      }, 1250);
     }
 
     function fmtPct(v) { return typeof v === "number" ? (v >= 0 ? "+" : "") + v.toFixed(2) + "%" : "--"; }
     function escapeHtml(s) { return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
-    function openModal() { document.getElementById("modal-root").classList.remove("hidden"); }
-    function closeModal() { document.getElementById("modal-root").classList.add("hidden"); }
+    function openModal(fixedSheet) {
+      const root = document.getElementById("modal-root");
+      root.classList.toggle("sheet-fixed", !!fixedSheet);
+      root.classList.remove("hidden");
+    }
+    function closeModal(forceHome) {
+      if (!forceHome && returnToTagManager) {
+        returnToTagManager = false;
+        openTagManager();
+        return;
+      }
+      returnToTagManager = false;
+      const root = document.getElementById("modal-root");
+      root.classList.remove("sheet-fixed");
+      root.classList.add("hidden");
+    }
 
     setInterval(() => {
       const now = new Date();
@@ -987,8 +1106,9 @@
           changed = true;
           if ("Notification" in window && Notification.permission === "granted") {
             const dotMap = {
-              "#2563EB": "🔵", "#1E3A8A": "🔵", "#0891B2": "🔵",
+              "#1E3A8A": "🔵", "#0891B2": "🔵",
               "#10B981": "🟢", "#65A30D": "🟢",
+              "#EAB308": "🟡",
               "#D97706": "🟠", "#EA580C": "🟠",
               "#EF4444": "🔴",
               "#EC4899": "🟣", "#9333EA": "🟣", "#4F46E5": "🟣",
@@ -1006,7 +1126,7 @@
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
     renderCalendar();
     renderStocks();
-    if (localStorage.getItem("oled_sp500_last_sync_date_v1") !== dateKey(new Date())) {
+    if (localStorage.getItem("oled_sp500_last_sync_date_v1") !== marketCycleKey()) {
       refreshRemoteStocks(true);
     }
   </script>

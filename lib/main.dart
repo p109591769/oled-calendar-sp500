@@ -54,6 +54,15 @@ class OledCalendarSp500App extends StatelessWidget {
             borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
           ),
         ),
+        snackBarTheme: SnackBarThemeData(
+          backgroundColor: const Color(0xEB1C1C22),
+          contentTextStyle: const TextStyle(color: Color(0xFFF3F4F6)),
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+            side: const BorderSide(color: Color(0xFF353542)),
+          ),
+        ),
       ),
       home: const HomeShell(),
     );

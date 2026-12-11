@@ -11,6 +11,7 @@ import 'package:share_plus/share_plus.dart';
 import '../models/calendar_models.dart';
 import '../services/notification_service.dart';
 import '../services/storage_service.dart';
+import '../widgets/center_toast.dart';
 import '../widgets/wheel_time_picker.dart';
 
 class CalendarTab extends StatefulWidget {
@@ -24,11 +25,11 @@ class CalendarTab extends StatefulWidget {
 
 class _CalendarTabState extends State<CalendarTab> {
   static const List<int> _presetTagColors = [
-    0xFF2563EB, // 亮藍
     0xFF1E3A8A, // 深藍
     0xFF0891B2, // 鮮青藍
     0xFF10B981, // 鮮翠綠
     0xFF65A30D, // 萊姆綠
+    0xFFEAB308, // 亮黃色
     0xFFD97706, // 鮮琥珀
     0xFFEA580C, // 亮橘紅
     0xFFEF4444, // 鮮紅
@@ -74,14 +75,68 @@ class _CalendarTabState extends State<CalendarTab> {
   }
 
   Future<void> _loadAll() async {
-    final tags = await StorageService.instance.loadTags();
-    final entries = await StorageService.instance.loadTagEntries();
+    final loadedTags =
+        List<QuickTag>.from(await StorageService.instance.loadTags());
+    final entries =
+        List<DayTagEntry>.from(await StorageService.instance.loadTagEntries());
+
+    // One-time migration on upgrade: if tags have no recency yet, order by most recently used in entries
+    bool migratedOrder = false;
+    if (loadedTags.isNotEmpty &&
+        loadedTags.every((t) => t.lastActiveAt == 0) &&
+        entries.isNotEmpty) {
+      final List<QuickTag> ordered = [];
+      final Set<String> seenIds = {};
+      int ts = DateTime.now().microsecondsSinceEpoch;
+      for (final ev in entries.reversed) {
+        final match = loadedTags
+            .where((t) =>
+                !seenIds.contains(t.id) &&
+                (t.id == ev.tagId || t.name == ev.title))
+            .firstOrNull;
+        if (match != null) {
+          seenIds.add(match.id);
+          ordered.add(match.copyWith(lastActiveAt: ts--));
+        }
+      }
+      for (final t in loadedTags) {
+        if (!seenIds.contains(t.id)) {
+          ordered.add(t);
+        }
+      }
+      loadedTags
+        ..clear()
+        ..addAll(ordered);
+      migratedOrder = true;
+    } else if (loadedTags.any((t) => t.lastActiveAt > 0)) {
+      loadedTags.sort((a, b) => b.lastActiveAt.compareTo(a.lastActiveAt));
+    }
+
+    if (migratedOrder) {
+      await StorageService.instance.saveTags(loadedTags);
+    }
+
     if (!mounted) return;
     setState(() {
-      _tags = List<QuickTag>.from(tags);
-      _entries = List<DayTagEntry>.from(entries);
+      _tags = loadedTags;
+      _entries = entries;
       _loading = false;
     });
+  }
+
+  /// Move a modified or used tag to position #1 so empty days always show
+  /// the last-modified tag first (or last-used tag if none was modified since).
+  void _promoteTagInMemory({String? tagId, String? name}) {
+    final idx = _tags.indexWhere(
+      (t) =>
+          (tagId != null && t.id == tagId) ||
+          (name != null && t.name == name),
+    );
+    if (idx < 0) return;
+    final promoted = _tags.removeAt(idx).copyWith(
+          lastActiveAt: DateTime.now().microsecondsSinceEpoch,
+        );
+    _tags.insert(0, promoted);
   }
 
   String _dateKey(DateTime dt) {
@@ -165,8 +220,12 @@ class _CalendarTabState extends State<CalendarTab> {
       reminderAt: inheritedReminder,
       notificationId: nid,
     );
-    setState(() => _entries.add(entry));
+    setState(() {
+      _entries.add(entry);
+      _promoteTagInMemory(tagId: tag.id, name: tag.name);
+    });
     await StorageService.instance.saveTagEntries(_entries);
+    await StorageService.instance.saveTags(_tags);
     if (entry.reminderEnabled) {
       await NotificationService.instance.scheduleTagReminder(entry);
     }
@@ -181,7 +240,7 @@ class _CalendarTabState extends State<CalendarTab> {
         ? '⏰ ${rem.month}/${rem.day} ${rem.hour.toString().padLeft(2, '0')}:${rem.minute.toString().padLeft(2, '0')}'
         : null;
 
-    await showModalBottomSheet<void>(
+    final action = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -200,7 +259,7 @@ class _CalendarTabState extends State<CalendarTab> {
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 10,
-                        vertical: 4,
+                        vertical: 5,
                       ),
                       decoration: BoxDecoration(
                         color: Color(entry.colorValue),
@@ -209,22 +268,26 @@ class _CalendarTabState extends State<CalendarTab> {
                       child: Text(
                         entry.title,
                         style: const TextStyle(
+                          fontSize: 15,
                           fontWeight: FontWeight.bold,
                           color: Colors.white,
                         ),
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 10),
                     Expanded(
-                      child: Text(
-                        '${entry.dateKey}${remLabel != null ? ' · $remLabel' : ''}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          color: Color(0xFF9CA3AF),
-                        ),
-                      ),
+                      child: remLabel != null
+                          ? Text(
+                              remLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFFF3F4F6),
+                              ),
+                            )
+                          : const SizedBox.shrink(),
                     ),
                     IconButton(
                       icon: const Icon(Icons.close),
@@ -234,12 +297,13 @@ class _CalendarTabState extends State<CalendarTab> {
                 ),
                 if (entry.note.isNotEmpty)
                   Padding(
-                    padding: const EdgeInsets.only(top: 2, bottom: 4),
+                    padding: const EdgeInsets.only(top: 6, bottom: 8),
                     child: Text(
                       '備註：${entry.note}',
                       style: const TextStyle(
-                        fontSize: 12,
-                        color: Color(0xFFD1D5DB),
+                        fontSize: 16,
+                        fontWeight: FontWeight.w500,
+                        color: Color(0xFFE5E7EB),
                       ),
                     ),
                   ),
@@ -250,10 +314,7 @@ class _CalendarTabState extends State<CalendarTab> {
                   leading: const Icon(Icons.edit_outlined,
                       color: Color(0xFF60A5FA)),
                   title: const Text('編輯標籤'),
-                  onTap: () async {
-                    Navigator.pop(ctx);
-                    await _openTagEntryEditor(existing: entry);
-                  },
+                  onTap: () => Navigator.pop(ctx, 'edit'),
                 ),
                 ListTile(
                   dense: true,
@@ -261,10 +322,7 @@ class _CalendarTabState extends State<CalendarTab> {
                   leading:
                       const Icon(Icons.copy_all, color: Color(0xFF34D399)),
                   title: const Text('複製標籤（單日 / 多選）'),
-                  onTap: () async {
-                    Navigator.pop(ctx);
-                    await _openMultiDateCopyDialog(entry);
-                  },
+                  onTap: () => Navigator.pop(ctx, 'copy_multi'),
                 ),
                 ListTile(
                   dense: true,
@@ -272,10 +330,7 @@ class _CalendarTabState extends State<CalendarTab> {
                   leading: const Icon(Icons.event_repeat,
                       color: Color(0xFFA78BFA)),
                   title: const Text('複製至固定月份'),
-                  onTap: () async {
-                    Navigator.pop(ctx);
-                    await _openRecurringCopyDialog(entry);
-                  },
+                  onTap: () => Navigator.pop(ctx, 'copy_rec'),
                 ),
                 const Divider(color: Color(0xFF262626), height: 12),
                 ListTile(
@@ -284,10 +339,7 @@ class _CalendarTabState extends State<CalendarTab> {
                   leading: const Icon(Icons.remove_circle_outline,
                       color: Color(0xFFFBBF24)),
                   title: const Text('僅刪除當天標籤'),
-                  onTap: () async {
-                    Navigator.pop(ctx);
-                    await _deleteSingleEntry(entry);
-                  },
+                  onTap: () => Navigator.pop(ctx, 'del_single'),
                 ),
                 ListTile(
                   dense: true,
@@ -295,10 +347,7 @@ class _CalendarTabState extends State<CalendarTab> {
                   leading: const Icon(Icons.delete_forever,
                       color: Color(0xFFF87171)),
                   title: const Text('永久刪除此標籤'),
-                  onTap: () async {
-                    Navigator.pop(ctx);
-                    await _confirmPermanentlyDeleteTag(entry);
-                  },
+                  onTap: () => Navigator.pop(ctx, 'del_perm'),
                 ),
                 ListTile(
                   dense: true,
@@ -306,13 +355,7 @@ class _CalendarTabState extends State<CalendarTab> {
                   leading: const Icon(Icons.delete_sweep,
                       color: Color(0xFFEF4444)),
                   title: Text('刪除全部相同名稱的標籤（共 $sameNameCount 筆）'),
-                  onTap: () async {
-                    Navigator.pop(ctx);
-                    await _confirmDeleteAllSameTitle(
-                      entry.title,
-                      sameNameCount,
-                    );
-                  },
+                  onTap: () => Navigator.pop(ctx, 'del_all'),
                 ),
               ],
             ),
@@ -320,6 +363,28 @@ class _CalendarTabState extends State<CalendarTab> {
         );
       },
     );
+
+    if (!mounted || action == null) return;
+    switch (action) {
+      case 'edit':
+        await _openTagEntryEditor(existing: entry);
+        break;
+      case 'copy_multi':
+        await _openMultiDateCopyDialog(entry);
+        break;
+      case 'copy_rec':
+        await _openRecurringCopyDialog(entry);
+        break;
+      case 'del_single':
+        await _deleteSingleEntry(entry);
+        break;
+      case 'del_perm':
+        await _confirmPermanentlyDeleteTag(entry);
+        break;
+      case 'del_all':
+        await _confirmDeleteAllSameTitle(entry.title, sameNameCount);
+        break;
+    }
   }
 
   // ==================== (a) 添加 / 編輯標籤（含備註與本地通知提醒）====================
@@ -336,6 +401,27 @@ class _CalendarTabState extends State<CalendarTab> {
     DateTime reminderAt = existing?.reminderAt ??
         DateTime(date.year, date.month, date.day, 7, 30);
 
+    // Order quick tags to match main screen bottom bar (selected day's tags first, then MRU order)
+    final dayEntriesForOrder = _entriesForDay(date);
+    final List<QuickTag> orderedQuickTags = [];
+    final Set<String> seenTagIds = {};
+    for (final e in dayEntriesForOrder) {
+      final match = _tags
+          .where((t) =>
+              !seenTagIds.contains(t.id) &&
+              (t.id == e.tagId || t.name == e.title))
+          .firstOrNull;
+      if (match != null) {
+        seenTagIds.add(match.id);
+        orderedQuickTags.add(match);
+      }
+    }
+    for (final t in _tags) {
+      if (!seenTagIds.contains(t.id)) {
+        orderedQuickTags.add(t);
+      }
+    }
+
     final result = await showModalBottomSheet<DayTagEntry?>(
       context: context,
       isScrollControlled: true,
@@ -345,9 +431,37 @@ class _CalendarTabState extends State<CalendarTab> {
           builder: (ctx, setModalState) {
             final padBottom = MediaQuery.of(ctx).viewInsets.bottom +
                 MediaQuery.of(ctx).viewPadding.bottom;
-            final remDateStr =
-                '${reminderAt.year}/${reminderAt.month.toString().padLeft(2, '0')}/${reminderAt.day.toString().padLeft(2, '0')} '
-                '${reminderAt.hour.toString().padLeft(2, '0')}:${reminderAt.minute.toString().padLeft(2, '0')}';
+            final baseDayObj = DateTime(date.year, date.month, date.day);
+            final remDayObj =
+                DateTime(reminderAt.year, reminderAt.month, reminderAt.day);
+            final dayPrefix = remDayObj.isBefore(baseDayObj) ? '前一天' : '當天';
+            final remTimeBigStr =
+                '$dayPrefix ${reminderAt.hour.toString().padLeft(2, '0')}:${reminderAt.minute.toString().padLeft(2, '0')}';
+
+            Future<void> openTimeWheel() async {
+              final initOffset = remDayObj.isBefore(baseDayObj) ? -1 : 0;
+              final picked = await showWheelTimePicker(
+                ctx,
+                initialHour: reminderAt.hour,
+                initialMinute: reminderAt.minute,
+                initialDayOffset: initOffset,
+                showDayOffsetToggle: true,
+              );
+              if (picked == null) return;
+              final targetDay = baseDayObj.add(
+                Duration(days: picked.dayOffset),
+              );
+              setModalState(() {
+                reminderEnabled = true;
+                reminderAt = DateTime(
+                  targetDay.year,
+                  targetDay.month,
+                  targetDay.day,
+                  picked.hour,
+                  picked.minute,
+                );
+              });
+            }
 
             return SafeArea(
               child: Padding(
@@ -379,25 +493,65 @@ class _CalendarTabState extends State<CalendarTab> {
                         style: TextStyle(fontSize: 12, color: Color(0xFF9CA3AF)),
                       ),
                       const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: _tags.map((tag) {
-                          final isChosen = selectedTagId == tag.id ||
-                              titleCtrl.text.trim() == tag.name;
-                          return ChoiceChip(
-                            label: Text(tag.name),
-                            selected: isChosen,
-                            selectedColor: Color(tag.colorValue),
-                            onSelected: (_) {
-                              setModalState(() {
-                                selectedTagId = tag.id;
-                                selectedColor = tag.colorValue;
-                                titleCtrl.text = tag.name;
-                              });
-                            },
-                          );
-                        }).toList(),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxHeight: 76),
+                        child: SingleChildScrollView(
+                          physics: const BouncingScrollPhysics(),
+                          child: Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: orderedQuickTags.map((tag) {
+                              final isChosen = selectedTagId == tag.id ||
+                                  titleCtrl.text.trim() == tag.name;
+                              return GestureDetector(
+                                onTap: () {
+                                  setModalState(() {
+                                    selectedTagId = tag.id;
+                                    selectedColor = tag.colorValue;
+                                    titleCtrl.text = tag.name;
+                                  });
+                                },
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 6,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: isChosen
+                                        ? Color(tag.colorValue)
+                                        : Color(tag.colorValue)
+                                            .withValues(alpha: 0.28),
+                                    borderRadius: BorderRadius.circular(18),
+                                    border: Border.all(
+                                      color: isChosen
+                                          ? Colors.white
+                                          : Colors.white.withValues(alpha: 0.18),
+                                      width: isChosen ? 1.5 : 1,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      if (isChosen) ...[
+                                        const Icon(Icons.check,
+                                            size: 13, color: Colors.white),
+                                        const SizedBox(width: 4),
+                                      ],
+                                      Text(
+                                        tag.name,
+                                        style: const TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w600,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                        ),
                       ),
                       const SizedBox(height: 12),
                       TextField(
@@ -406,7 +560,7 @@ class _CalendarTabState extends State<CalendarTab> {
                             setModalState(() => selectedTagId = null),
                         decoration: InputDecoration(
                           labelText: '標籤標題',
-                          hintText: '例如：TS、國際警衛、眾安...',
+                          hintText: '例如：聚會、通知1、備註2',
                           filled: true,
                           fillColor: const Color(0xFF1C1C1C),
                           border: OutlineInputBorder(
@@ -468,87 +622,75 @@ class _CalendarTabState extends State<CalendarTab> {
                           ),
                         ),
                       ),
-                      const SizedBox(height: 8),
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: const Text('開啟本地通知提醒'),
-                        subtitle: Text(
-                          reminderEnabled ? '提醒時間：$remDateStr' : '不發送本地通知',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: Color(0xFF9CA3AF),
+                      const SizedBox(height: 10),
+                      InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () async {
+                          if (!reminderEnabled) {
+                            setModalState(() => reminderEnabled = true);
+                          }
+                          await openTimeWheel();
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF181818),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: reminderEnabled
+                                  ? const Color(0xFF3B82F6)
+                                      .withValues(alpha: 0.6)
+                                  : const Color(0xFF262626),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text(
+                                      '開啟本地通知提醒',
+                                      style: TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w600,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      reminderEnabled
+                                          ? '⏰ $remTimeBigStr'
+                                          : '不發送本地通知',
+                                      style: TextStyle(
+                                        fontSize: reminderEnabled ? 18 : 13,
+                                        fontWeight: reminderEnabled
+                                            ? FontWeight.w700
+                                            : FontWeight.normal,
+                                        color: reminderEnabled
+                                            ? const Color(0xFF60A5FA)
+                                            : const Color(0xFF9CA3AF),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Switch(
+                                value: reminderEnabled,
+                                onChanged: (v) async {
+                                  setModalState(() => reminderEnabled = v);
+                                  if (v) {
+                                    await openTimeWheel();
+                                  }
+                                },
+                              ),
+                            ],
                           ),
                         ),
-                        value: reminderEnabled,
-                        onChanged: (v) =>
-                            setModalState(() => reminderEnabled = v),
                       ),
-                      if (reminderEnabled) ...[
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            ActionChip(
-                              label: const Text('當天 07:30'),
-                              onPressed: () {
-                                final base = DateTime.parse(key);
-                                setModalState(() {
-                                  reminderAt = DateTime(
-                                      base.year, base.month, base.day, 7, 30);
-                                });
-                              },
-                            ),
-                            ActionChip(
-                              label: const Text('前一天 21:00'),
-                              onPressed: () {
-                                final base = DateTime.parse(key)
-                                    .subtract(const Duration(days: 1));
-                                setModalState(() {
-                                  reminderAt = DateTime(
-                                      base.year, base.month, base.day, 21, 0);
-                                });
-                              },
-                            ),
-                            ActionChip(
-                              avatar: const Icon(Icons.access_time, size: 16),
-                              label: const Text('自訂時間'),
-                              onPressed: () async {
-                                final base = DateTime.parse(key);
-                                final baseDay =
-                                    DateTime(base.year, base.month, base.day);
-                                final remDay = DateTime(
-                                  reminderAt.year,
-                                  reminderAt.month,
-                                  reminderAt.day,
-                                );
-                                final initOffset =
-                                    remDay.isBefore(baseDay) ? -1 : 0;
-
-                                final picked = await showWheelTimePicker(
-                                  ctx,
-                                  initialHour: reminderAt.hour,
-                                  initialMinute: reminderAt.minute,
-                                  initialDayOffset: initOffset,
-                                  showDayOffsetToggle: true,
-                                );
-                                if (picked == null) return;
-                                final targetDay = baseDay.add(
-                                  Duration(days: picked.dayOffset),
-                                );
-                                setModalState(() {
-                                  reminderAt = DateTime(
-                                    targetDay.year,
-                                    targetDay.month,
-                                    targetDay.day,
-                                    picked.hour,
-                                    picked.minute,
-                                  );
-                                });
-                              },
-                            ),
-                          ],
-                        ),
-                      ],
                       const SizedBox(height: 14),
                       SizedBox(
                         width: double.infinity,
@@ -558,9 +700,7 @@ class _CalendarTabState extends State<CalendarTab> {
                           onPressed: () async {
                             final title = titleCtrl.text.trim();
                             if (title.isEmpty) {
-                              ScaffoldMessenger.of(ctx).showSnackBar(
-                                const SnackBar(content: Text('請輸入或選擇標籤標題')),
-                              );
+                              showCenterToast(ctx, '請輸入或選擇標籤標題');
                               return;
                             }
                             final notifId = existing?.notificationId ??
@@ -601,6 +741,7 @@ class _CalendarTabState extends State<CalendarTab> {
     final originalTitle = existing?.title ?? result.title;
     final originalTagId = existing?.tagId ?? result.tagId;
 
+    final nowTs = DateTime.now().microsecondsSinceEpoch;
     final presetIdx = _tags.indexWhere(
       (t) =>
           (originalTagId != null && t.id == originalTagId) ||
@@ -608,19 +749,21 @@ class _CalendarTabState extends State<CalendarTab> {
           t.name == result.title,
     );
     if (presetIdx >= 0) {
-      final updatedPreset = _tags[presetIdx].copyWith(
-        name: result.title,
-        colorValue: result.colorValue,
-      );
-      _tags[presetIdx] = updatedPreset;
+      final updatedPreset = _tags.removeAt(presetIdx).copyWith(
+            name: result.title,
+            colorValue: result.colorValue,
+            lastActiveAt: nowTs,
+          );
+      _tags.insert(0, updatedPreset);
       savedEntry = result.copyWith(tagId: updatedPreset.id);
     } else {
       final newPreset = QuickTag(
-        id: 'tag_${DateTime.now().microsecondsSinceEpoch}',
+        id: 'tag_$nowTs',
         name: result.title,
         colorValue: result.colorValue,
+        lastActiveAt: nowTs,
       );
-      _tags.add(newPreset);
+      _tags.insert(0, newPreset);
       savedEntry = result.copyWith(tagId: newPreset.id);
     }
     await StorageService.instance.saveTags(_tags);
@@ -1050,12 +1193,12 @@ class _CalendarTabState extends State<CalendarTab> {
       await NotificationService.instance.scheduleTagReminder(copy);
       added++;
     }
+    _promoteTagInMemory(tagId: source.tagId, name: source.title);
     await StorageService.instance.saveTagEntries(_entries);
+    await StorageService.instance.saveTags(_tags);
     if (mounted) {
       setState(() {});
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('已將「${source.title}」複製到 $added 個日期')),
-      );
+      showCenterToast(context, '已將「${source.title}」複製到 $added 個日期');
     }
   }
 
@@ -1103,9 +1246,7 @@ class _CalendarTabState extends State<CalendarTab> {
     await StorageService.instance.saveTags(_tags);
     await NotificationService.instance.cancelNotification(entry.notificationId);
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('已永久刪除標籤「${entry.title}」')),
-      );
+      showCenterToast(context, '已永久刪除標籤「${entry.title}」');
     }
   }
 
@@ -1143,259 +1284,234 @@ class _CalendarTabState extends State<CalendarTab> {
       await NotificationService.instance.cancelNotification(ev.notificationId);
     }
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('已刪除全部 ${toRemove.length} 筆「$title」')),
-      );
+      showCenterToast(context, '已刪除全部 ${toRemove.length} 筆「$title」');
     }
   }
 
-  // ==================== 管理預設快速標籤 ====================
+  // ==================== 管理當天標籤（與操作選單相同大小，返回自動回到此頁）====================
   Future<void> _openTagManager() async {
-    final nameCtrl = TextEditingController();
-    int pickedColor = _presetTagColors.first;
-    String? editingTagId;
+    while (mounted) {
+      final selectedEntry = await showModalBottomSheet<DayTagEntry?>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        builder: (ctx) {
+          return StatefulBuilder(
+            builder: (ctx, setSheetState) {
+              final navPad = MediaQuery.of(ctx).viewPadding.bottom;
+              final dayEntries = _entriesForDay(_selectedDate);
 
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (ctx, setSheetState) {
-            final padBottom = MediaQuery.of(ctx).viewInsets.bottom +
-                MediaQuery.of(ctx).viewPadding.bottom;
-
-            Future<void> saveTagForm() async {
-              final name = nameCtrl.text.trim();
-              if (name.isEmpty) {
-                ScaffoldMessenger.of(ctx).showSnackBar(
-                  const SnackBar(content: Text('請先輸入標籤名稱')),
-                );
-                return;
-              }
-              setState(() {
-                if (editingTagId != null) {
-                  final idx = _tags.indexWhere((t) => t.id == editingTagId);
-                  if (idx >= 0) {
-                    _tags[idx] = _tags[idx].copyWith(
-                      name: name,
-                      colorValue: pickedColor,
-                    );
-                  }
-                } else {
-                  _tags.add(
-                    QuickTag(
-                      id: 'tag_${DateTime.now().microsecondsSinceEpoch}',
-                      name: name,
-                      colorValue: pickedColor,
-                    ),
-                  );
-                }
-              });
-              await StorageService.instance.saveTags(_tags);
-              nameCtrl.clear();
-              editingTagId = null;
-              pickedColor = _presetTagColors.first;
-              if (ctx.mounted) Navigator.pop(ctx);
-            }
-
-            return SafeArea(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + padBottom),
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Text(
-                            '管理標籤（${_selectedDate.month}/${_selectedDate.day}）',
-                            style: const TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const Spacer(),
-                          IconButton(
-                            icon: const Icon(Icons.close),
-                            onPressed: () => Navigator.pop(ctx),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Builder(
-                        builder: (_) {
-                          final dayEntries = _entriesForDay(_selectedDate);
-                          if (dayEntries.isEmpty) {
-                            return Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 14),
-                              child: Center(
-                                child: Text(
-                                  '${_selectedDate.month}/${_selectedDate.day} 目前沒有標籤',
-                                  style: const TextStyle(
-                                    fontSize: 13,
-                                    color: Color(0xFF6B7280),
-                                  ),
-                                ),
+              return SafeArea(
+                top: false,
+                child: SizedBox(
+                  height: 345 + navPad,
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(16, 12, 16, 16 + navPad),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Text(
+                              '管理標籤（${_selectedDate.month}/${_selectedDate.day}）',
+                              style: const TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
                               ),
-                            );
-                          }
-                          return Column(
-                            children: dayEntries.map((entry) {
-                              return Container(
-                                margin: const EdgeInsets.only(bottom: 6),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF181818),
-                                  borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(
-                                    color: Color(entry.colorValue),
-                                  ),
-                                ),
-                                child: Row(
-                                  children: [
-                                    Container(
-                                      width: 16,
-                                      height: 16,
-                                      decoration: BoxDecoration(
-                                        color: Color(entry.colorValue),
-                                        shape: BoxShape.circle,
-                                      ),
+                            ),
+                            const Spacer(),
+                            IconButton(
+                              icon: const Icon(Icons.close),
+                              onPressed: () => Navigator.pop(ctx),
+                            ),
+                          ],
+                        ),
+                        const Divider(color: Color(0xFF242424), height: 1),
+                        const SizedBox(height: 8),
+                        Expanded(
+                          child: dayEntries.isEmpty
+                              ? Center(
+                                  child: Text(
+                                    '${_selectedDate.month}/${_selectedDate.day} 目前沒有標籤',
+                                    style: const TextStyle(
+                                      fontSize: 15,
+                                      color: Color(0xFF6B7280),
                                     ),
-                                    const SizedBox(width: 10),
-                                    Expanded(
-                                      child: Text(
-                                        entry.title,
-                                        style: const TextStyle(
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w600,
+                                  ),
+                                )
+                              : ListView.builder(
+                                  itemCount: dayEntries.length,
+                                  itemBuilder: (_, idx) {
+                                    final entry = dayEntries[idx];
+                                    final rem = entry.reminderAt;
+                                    String? remText;
+                                    if (entry.reminderEnabled && rem != null) {
+                                      final base =
+                                          DateTime.parse(entry.dateKey);
+                                      final isPrevDay = DateTime(
+                                              rem.year, rem.month, rem.day)
+                                          .isBefore(DateTime(
+                                              base.year, base.month, base.day));
+                                      final hhmm =
+                                          '${rem.hour.toString().padLeft(2, '0')}:${rem.minute.toString().padLeft(2, '0')}';
+                                      remText =
+                                          isPrevDay ? '⏰ 前一天 $hhmm' : '⏰ $hhmm';
+                                    }
+                                    final noteText = entry.note.trim();
+
+                                    return Container(
+                                      margin: const EdgeInsets.only(bottom: 8),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFF181818),
+                                        borderRadius: BorderRadius.circular(12),
+                                        border: Border.all(
+                                          color: Color(entry.colorValue),
                                         ),
                                       ),
-                                    ),
-                                    IconButton(
-                                      visualDensity: VisualDensity.compact,
-                                      tooltip: '從 ${_selectedDate.month}/${_selectedDate.day} 移除',
-                                      icon: const Icon(
-                                        Icons.delete_outline,
-                                        size: 18,
-                                        color: Color(0xFFEF4444),
+                                      child: Row(
+                                        children: [
+                                          Expanded(
+                                            child: InkWell(
+                                              borderRadius:
+                                                  const BorderRadius.horizontal(
+                                                left: Radius.circular(12),
+                                              ),
+                                              onTap: () =>
+                                                  Navigator.pop(ctx, entry),
+                                              child: Padding(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                  horizontal: 12,
+                                                  vertical: 11,
+                                                ),
+                                                child: Row(
+                                                  children: [
+                                                    Container(
+                                                      width: 14,
+                                                      height: 14,
+                                                      decoration: BoxDecoration(
+                                                        color: Color(
+                                                            entry.colorValue),
+                                                        shape: BoxShape.circle,
+                                                      ),
+                                                    ),
+                                                    const SizedBox(width: 8),
+                                                    Text(
+                                                      entry.title,
+                                                      style: const TextStyle(
+                                                        fontSize: 14,
+                                                        fontWeight:
+                                                            FontWeight.w600,
+                                                        color: Colors.white,
+                                                      ),
+                                                    ),
+                                                    const SizedBox(width: 10),
+                                                    Expanded(
+                                                      child: (remText != null ||
+                                                              noteText
+                                                                  .isNotEmpty)
+                                                          ? Column(
+                                                              crossAxisAlignment:
+                                                                  CrossAxisAlignment
+                                                                      .start,
+                                                              mainAxisSize:
+                                                                  MainAxisSize
+                                                                      .min,
+                                                              children: [
+                                                                if (remText !=
+                                                                    null)
+                                                                  Text(
+                                                                    remText,
+                                                                    maxLines: 1,
+                                                                    overflow:
+                                                                        TextOverflow
+                                                                            .ellipsis,
+                                                                    style:
+                                                                        const TextStyle(
+                                                                      fontSize:
+                                                                          14,
+                                                                      fontWeight:
+                                                                          FontWeight
+                                                                              .w500,
+                                                                      color: Color(
+                                                                          0xFFFBBF24),
+                                                                    ),
+                                                                  ),
+                                                                if (remText !=
+                                                                        null &&
+                                                                    noteText
+                                                                        .isNotEmpty)
+                                                                  const SizedBox(
+                                                                      height:
+                                                                          2),
+                                                                if (noteText
+                                                                    .isNotEmpty)
+                                                                  Text(
+                                                                    noteText,
+                                                                    maxLines: 1,
+                                                                    overflow:
+                                                                        TextOverflow
+                                                                            .ellipsis,
+                                                                    style:
+                                                                        const TextStyle(
+                                                                      fontSize:
+                                                                          14,
+                                                                      color: Color(
+                                                                          0xFFD1D5DB),
+                                                                    ),
+                                                                  ),
+                                                              ],
+                                                            )
+                                                          : const SizedBox
+                                                              .shrink(),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                          IconButton(
+                                            visualDensity:
+                                                VisualDensity.compact,
+                                            tooltip:
+                                                '從 ${_selectedDate.month}/${_selectedDate.day} 移除',
+                                            icon: const Icon(
+                                              Icons.delete_outline,
+                                              size: 20,
+                                              color: Color(0xFFEF4444),
+                                            ),
+                                            onPressed: () async {
+                                              await NotificationService.instance
+                                                  .cancelNotification(
+                                                      entry.notificationId);
+                                              setState(() {
+                                                _entries.removeWhere(
+                                                    (e) => e.id == entry.id);
+                                              });
+                                              setSheetState(() {});
+                                              await StorageService.instance
+                                                  .saveTagEntries(_entries);
+                                            },
+                                          ),
+                                        ],
                                       ),
-                                      onPressed: () async {
-                                        await NotificationService.instance
-                                            .cancelNotification(
-                                                entry.notificationId);
-                                        setState(() {
-                                          _entries.removeWhere(
-                                              (e) => e.id == entry.id);
-                                        });
-                                        setSheetState(() {});
-                                        await StorageService.instance
-                                            .saveTagEntries(_entries);
-                                      },
-                                    ),
-                                  ],
+                                    );
+                                  },
                                 ),
-                              );
-                            }).toList(),
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 10),
-                      const Divider(color: Color(0xFF262626)),
-                      const SizedBox(height: 8),
-                      Text(
-                        editingTagId == null ? '新增常用標籤' : '編輯常用標籤',
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.bold,
                         ),
-                      ),
-                      const SizedBox(height: 8),
-                      TextField(
-                        controller: nameCtrl,
-                        decoration: InputDecoration(
-                          labelText: '標籤名稱',
-                          hintText: '例如：TS、休假、夜班',
-                          filled: true,
-                          fillColor: const Color(0xFF1C1C1C),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 10,
-                        runSpacing: 10,
-                        children: _presetTagColors.map((c) {
-                          final selected = c == pickedColor;
-                          return GestureDetector(
-                            onTap: () => setSheetState(() => pickedColor = c),
-                            child: Container(
-                              width: 30,
-                              height: 30,
-                              decoration: BoxDecoration(
-                                color: Color(c),
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: selected
-                                      ? Colors.white
-                                      : Colors.transparent,
-                                  width: 2.5,
-                                ),
-                              ),
-                              child: selected
-                                  ? const Icon(Icons.check,
-                                      size: 16, color: Colors.white)
-                                  : null,
-                            ),
-                          );
-                        }).toList(),
-                      ),
-                      const SizedBox(height: 14),
-                      Row(
-                        children: [
-                          if (editingTagId != null) ...[
-                            Expanded(
-                              child: OutlinedButton(
-                                onPressed: () {
-                                  setSheetState(() {
-                                    editingTagId = null;
-                                    nameCtrl.clear();
-                                    pickedColor = _presetTagColors.first;
-                                  });
-                                },
-                                child: const Text('取消編輯'),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                          ],
-                          Expanded(
-                            child: FilledButton.icon(
-                              icon: Icon(
-                                editingTagId == null ? Icons.add : Icons.save,
-                              ),
-                              label: Text(
-                                editingTagId == null ? '新增標籤' : '儲存修改',
-                              ),
-                              onPressed: saveTagForm,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            );
-          },
-        );
-      },
-    );
+              );
+            },
+          );
+        },
+      );
+
+      if (!mounted || selectedEntry == null) break;
+      await _openTagActionMenu(selectedEntry);
+    }
   }
 
   Future<void> _openBackupDialog() async {
@@ -1453,9 +1569,7 @@ class _CalendarTabState extends State<CalendarTab> {
                   await Clipboard.setData(ClipboardData(text: jsonStr));
                   if (ctx.mounted) Navigator.pop(ctx);
                   if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('已複製完整 JSON 備份到剪貼簿')),
-                    );
+                    showCenterToast(context, '已複製完整 JSON 備份到剪貼簿');
                   }
                 },
               ),
@@ -1478,15 +1592,11 @@ class _CalendarTabState extends State<CalendarTab> {
                     }
                     if (ctx.mounted) Navigator.pop(ctx);
                     if (mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('已從 JSON 檔案成功還原資料')),
-                      );
+                      showCenterToast(context, '已從 JSON 檔案成功還原資料');
                     }
                   } catch (e) {
                     if (mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('匯入失敗：$e')),
-                      );
+                      showCenterToast(context, '匯入失敗：$e');
                     }
                   }
                 },
@@ -1538,15 +1648,11 @@ class _CalendarTabState extends State<CalendarTab> {
                   }
                   if (ctx.mounted) Navigator.pop(ctx);
                   if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('JSON 還原成功')),
-                    );
+                    showCenterToast(context, 'JSON 還原成功');
                   }
                 } catch (e) {
                   if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('格式錯誤：$e')),
-                    );
+                    showCenterToast(context, '格式錯誤：$e');
                   }
                 }
               },
@@ -1862,15 +1968,18 @@ class _CalendarTabState extends State<CalendarTab> {
                   ],
                 ),
                 const SizedBox(height: 6),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      // Already-placed tags on selected day: tap to open (a)(b)(c)(d) menu!
-                      ...selectedEntries.map((entry) {
-                        return Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: GestureDetector(
+                SizedBox(
+                  height: 76,
+                  width: double.infinity,
+                  child: SingleChildScrollView(
+                    physics: const BouncingScrollPhysics(),
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        // Already-placed tags on selected day: tap to open (a)(b)(c)(d) menu!
+                        ...selectedEntries.map((entry) {
+                          return GestureDetector(
                             onTap: () => _openTagActionMenu(entry),
                             child: Container(
                               padding: const EdgeInsets.symmetric(
@@ -1910,15 +2019,12 @@ class _CalendarTabState extends State<CalendarTab> {
                                 ],
                               ),
                             ),
-                          ),
-                        );
-                      }),
+                          );
+                        }),
 
-                      // Unused preset tags: 1-tap to quickly add onto selected day
-                      ...unusedPresetTags.map((tag) {
-                        return Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: GestureDetector(
+                        // Unused preset tags (ordered by last modified / last used first)
+                        ...unusedPresetTags.map((tag) {
+                          return GestureDetector(
                             onTap: () => _quickAddPresetTag(tag),
                             child: Container(
                               padding: const EdgeInsets.symmetric(
@@ -1943,10 +2049,10 @@ class _CalendarTabState extends State<CalendarTab> {
                                 ),
                               ),
                             ),
-                          ),
-                        );
-                      }),
-                    ],
+                          );
+                        }),
+                      ],
+                    ),
                   ),
                 ),
               ],
